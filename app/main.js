@@ -551,8 +551,7 @@ function hearsDirectly() {
   const id = provider();
   return (
     isLive(id) ||
-    (id === "openrouter" && !!config.routerAudio) ||
-    (id === "chatgpt" && !config.localVoice)
+    (id === "openrouter" && !!config.routerAudio)
   );
 }
 function refreshSettings() {

@@ -181,6 +181,8 @@ class Subscription {
   constructor(_, callbacks, Transport = Server) {
     Object.assign(this, callbacks);
     this.generation = 0;
+    this.modelSupportsAudio = false;
+    this.localVoice = Boolean(this.localVoice);
     this.rate = this.localVoice ? 16000 : 24000;
     this.server = new Transport();
     this.server.onError = (message) => this.fail(message);
@@ -227,6 +229,20 @@ class Subscription {
     if (!model)
       throw Error("Select an available ChatGPT vision model in Settings.");
     this.hasAudio = model.audio;
+    if (!this.hasAudio && !this.localVoice) {
+      // Automatically route speech through bundled local Whisper when the
+      // selected ChatGPT/Codex model has no native audio input modality.
+      this.localVoice = true;
+      this.rate = 16000;
+      this.speech.rate = 16000;
+      this.shortcuts ??= new LocalCommands();
+      this.request ??= fetch;
+      this.speech.useLocalTranscription(
+        (audio, signal) =>
+          transcribe(audio, this.request, signal, this.language, this.tr),
+        this.partial && ((text) => this.partial(text)),
+      );
+    }
     // Recheck the live account catalog before requesting higher usage.
     this.tier = model.tiers.find((t) => t.id === this.speed)?.id;
     if (this.tier) this.speech.pauseBlocks = 13;
