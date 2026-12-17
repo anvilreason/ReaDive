@@ -272,31 +272,45 @@ class Sky {
     c.fillStyle = g;
     c.fillRect(0, 0, W, H);
 
-    // 3. Fairy-tale Crescent Moon at low altitudes (0 -> 0.45)
+    // 3. Fairy-tale Translucent Crescent Moon at low altitudes (0 -> 0.45)
     const moonAlpha = 1 - smooth(0.18, 0.48, up);
     if (moonAlpha > 0.01) {
       const mx = W * 0.80;
       const my = (116 + up * 75) * yScale;
       const mr = 18 * Math.min(1.25, 0.9 + 0.1 * yScale);
+      if (!this.moonSprite) {
+        const mc = document.createElement("canvas");
+        mc.width = 96;
+        mc.height = 96;
+        const mctx = mc.getContext("2d");
+        mctx.fillStyle = "#f4f9ff";
+        mctx.beginPath();
+        mctx.arc(48, 48, 34, 0, Math.PI * 2);
+        mctx.fill();
+        mctx.globalCompositeOperation = "destination-out";
+        mctx.beginPath();
+        mctx.arc(36, 41, 29, 0, Math.PI * 2);
+        mctx.fill();
+        this.moonSprite = mc;
+      }
       c.save();
       c.globalAlpha = moonAlpha * 0.92;
-      const halo = c.createRadialGradient(mx, my, mr * 0.5, mx, my, mr * 4.2);
-      halo.addColorStop(0, "rgba(218,236,255,0.45)");
+      const halo = c.createRadialGradient(mx, my, mr * 0.4, mx, my, mr * 4.4);
+      halo.addColorStop(0, "rgba(220,238,255,0.42)");
       halo.addColorStop(0.5, "rgba(155,198,255,0.12)");
       halo.addColorStop(1, "rgba(155,198,255,0)");
       c.fillStyle = halo;
       c.beginPath();
-      c.arc(mx, my, mr * 4.2, 0, Math.PI * 2);
+      c.arc(mx, my, mr * 4.4, 0, Math.PI * 2);
       c.fill();
-      c.fillStyle = "rgba(244,249,255,0.95)";
-      c.beginPath();
-      c.arc(mx, my, mr, 0, Math.PI * 2);
-      c.fill();
-      // Subtle crescent shadow cutout blended with top sky
-      c.fillStyle = css(mix(top, upperMid, 0.45), 0.92);
-      c.beginPath();
-      c.arc(mx - mr * 0.42, my - mr * 0.18, mr * 0.86, 0, Math.PI * 2);
-      c.fill();
+      const drawSize = mr * 2.82;
+      c.drawImage(
+        this.moonSprite,
+        mx - drawSize / 2,
+        my - drawSize / 2,
+        drawSize,
+        drawSize,
+      );
       c.restore();
     }
 

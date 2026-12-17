@@ -41,10 +41,10 @@ const heights = {
   key: 0.4,
   server: 0.4,
   mcp: 0.4,
-  access: 0.56,
-  home: 0.72,
-  shortcut: 0.85,
-  practice: 0.9,
+  access: 0.54,
+  shortcut: 0.7,
+  practice: 0.78,
+  home: 0.85,
   ready: 1,
 };
 const path = () => [
@@ -61,8 +61,8 @@ const railStops = () => [
   { step: "mic", label: "语音与麦克风" },
   { step: "ai", label: "模型与 Agent" },
   ...(prefs?.platform === "win32" ? [] : [{ step: "access", label: "系统权限" }]),
-  { step: "home", label: "ReaDive 控制台" },
   { step: "shortcut", label: "全局快捷键" },
+  { step: "home", label: "ReaDive 控制台" },
   { step: "ready", label: "就绪起飞" },
 ];
 const place = {
@@ -266,10 +266,27 @@ function go(next, problem = "", opts = {}) {
   (view.querySelector("input") || view.querySelector("h1"))?.focus();
 }
 function after() {
-  if (prefs?.onboarded && step !== "home") return go("home");
-  if (single) return sky.send("close");
-  const list = path();
-  go(list[at(step) + 1] || "home");
+  // Always step sequentially one notch upward from bottom to top — never teleport!
+  const stops = railStops().map((s) => s.step);
+  const currentRoot =
+    step === "voice"
+      ? "mic"
+      : ["agentList", "apiList", "chatgpt", "local", "key", "server", "mcp"].includes(step)
+        ? "ai"
+        : step === "practice"
+          ? "shortcut"
+          : step;
+  const idx = stops.indexOf(currentRoot);
+  if (idx >= 0 && idx < stops.length - 1) {
+    // During first-run onboarding (not yet onboarded), walk path() cleanly to ready
+    if (!prefs?.onboarded) {
+      const list = path();
+      const next = list[at(step) + 1];
+      if (next) return go(next);
+    }
+    return go(stops[idx + 1]);
+  }
+  return go("home");
 }
 function goBack() {
   if (place[step])
@@ -1577,20 +1594,29 @@ const screens = {
       return;
     }
     const caps = keys.map((key) => {
-      const [sign, name] = signs[key] ? [key, signs[key]] : ["", key];
+      // Split sided modifier labels like "右 ⌥ Option" into crisp top glyph + bottom label
+      const sidedMatch = key.match(/^([左右]\s*[⌘⌥⌃⇧])\s+(.+)$/);
+      const [sign, name] = sidedMatch
+        ? [sidedMatch[1], sidedMatch[2]]
+        : signs[key]
+          ? [key, signs[key]]
+          : ["", key];
       return h(
         "button.kc" + (key === "Space" ? ".wide" : ""),
         { onclick: pressed },
-        h("span", null, sign || " "),
-        mac() ? name.toLowerCase() : name,
+        h("span", null, sign || " "),
+        sidedMatch ? name : mac() ? name.toLowerCase() : name,
       );
     });
+    const promptLine =
+      keys.length === 1
+        ? (prefs?.language || "zh-Hans").startsWith("zh")
+          ? `按下 ${spelled(keys)}。`
+          : `Press ${spelled(keys)}.`
+        : tr("Press {keys} together.", { keys: spelled(keys) });
     show(
       h(".keys.in", null, ...caps),
-      copy(
-        tr("Call it from anywhere"),
-        tr("Press {keys} together.", { keys: spelled(keys) }),
-      ),
+      copy(tr("Call it from anywhere"), promptLine),
       foot(link(tr("Skip"), after)),
     );
   },
