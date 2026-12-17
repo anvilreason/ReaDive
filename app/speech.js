@@ -1,8 +1,27 @@
+// Normalize quiet conversational speech cleanly before sending to Whisper so
+// normal or soft speaking volume transcribes accurately without amplifying silence.
+function normalizePcm16(data) {
+  let peak = 0;
+  for (let i = 0; i < data.length; i += 2) {
+    const abs = Math.abs(data.readInt16LE(i));
+    if (abs > peak) peak = abs;
+  }
+  if (peak < 260 || peak >= 16000) return data;
+  const gain = Math.min(4.0, 20000 / peak);
+  const out = Buffer.allocUnsafe(data.length);
+  for (let i = 0; i < data.length; i += 2) {
+    const sample = Math.round(data.readInt16LE(i) * gain);
+    out.writeInt16LE(Math.max(-32768, Math.min(32767, sample)), i);
+  }
+  return out;
+}
+
 // The renderer sends 20 ms mono PCM16 blocks at the provider’s native rate.
 function wave(data, rate = 24000) {
+  const pcm = normalizePcm16(data);
   const h = Buffer.alloc(44);
   h.write("RIFF");
-  h.writeUInt32LE(data.length + 36, 4);
+  h.writeUInt32LE(pcm.length + 36, 4);
   h.write("WAVEfmt ", 8);
   h.writeUInt32LE(16, 16);
   h.writeUInt16LE(1, 20);
@@ -12,13 +31,17 @@ function wave(data, rate = 24000) {
   h.writeUInt16LE(2, 32);
   h.writeUInt16LE(16, 34);
   h.write("data", 36);
-  h.writeUInt32LE(data.length, 40);
-  return "data:audio/wav;base64," + Buffer.concat([h, data]).toString("base64");
+  h.writeUInt32LE(pcm.length, 40);
+  return "data:audio/wav;base64," + Buffer.concat([h, pcm]).toString("base64");
 }
-function isLoud(data) {
+function blockRms(data) {
+  if (!data.length) return 0;
   let power = 0;
   for (let i = 0; i < data.length; i += 2) power += data.readInt16LE(i) ** 2;
-  return power > (data.length / 2) * 340 ** 2;
+  return Math.sqrt(power / (data.length / 2));
+}
+function isLoud(data, threshold = 145) {
+  return blockRms(data) > threshold;
 }
 function noTranscript(client) {
   // Clear any provisional words so they don't look like an accepted command.
@@ -86,16 +109,24 @@ class Speech {
     this.loud = 0;
     this.quiet = 0;
     this.active = false;
+    this.noiseFloor ??= 55;
   }
   push(bytes) {
     const data = Buffer.from(bytes);
     if (data.length !== this.rate / 25) return;
-    const loud = isLoud(data);
+    const rms = blockRms(data);
+    // Adaptive noise floor: catches quiet/normal conversational speech while
+    // resisting steady fan/AC background hum.
+    const threshold = Math.min(480, Math.max(145, this.noiseFloor * 2.4));
+    const loud = rms > threshold;
+    if (!this.active && !loud) {
+      this.noiseFloor = this.noiseFloor * 0.96 + rms * 0.04;
+    }
     this.parts.push(data);
     if (!this.active) {
-      if (this.parts.length > 14) this.parts.shift();
+      if (this.parts.length > 18) this.parts.shift();
       this.loud = loud ? this.loud + 1 : 0;
-      if (this.loud >= 5) {
+      if (this.loud >= 3) {
         const prefix = this.parts;
         this.start();
         this.parts = prefix;
@@ -113,8 +144,7 @@ class Speech {
         }
       }
       this.quiet = loud ? 0 : this.quiet + 1;
-      // Hide the bar while waiting for the end of speech. The screenshot itself
-      // is still acquired at submission so a resumed sentence gets a fresh view.
+      // Start early Whisper transcription during trailing silence without hiding the bar.
       if (this.quiet === this.pauseBlocks - 7) {
         this.prepare?.();
         // Only Whisper can start early. Keep every action, screenshot and
@@ -137,9 +167,9 @@ class Speech {
         }
       }
       if (this.quiet >= this.pauseBlocks || this.parts.length >= 1500) {
-        // Ignore ultra-short non-speech clicks/thumps (< 200ms of speech before pause)
+        // Ignore ultra-short non-speech clicks/thumps (< 140ms of speech before pause)
         const speechBlocks = this.parts.length - this.quiet;
-        if (this.recognize && speechBlocks < 10) {
+        if (this.recognize && speechBlocks < 7) {
           this.reset();
           return;
         }
@@ -153,4 +183,4 @@ class Speech {
     }
   }
 }
-module.exports = { Speech, wave, isLoud, noTranscript };
+module.exports = { Speech, wave, isLoud, blockRms, normalizePcm16, noTranscript };

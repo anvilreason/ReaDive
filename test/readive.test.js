@@ -58,6 +58,37 @@ test("deliberate pointer movement ignores small trackpad jitter and triggers on 
   assert.equal(movedDeliberately({ x: 100, y: 100 }, { x: 130, y: 100 }), true);
 });
 
+test("speech front-end detects normal/soft voice and normalizes quiet PCM16 clips", () => {
+  const { isLoud, normalizePcm16 } = require("../app/speech");
+  const { setOption } = require("../app/options");
+
+  // Soft conversational speech (amplitude ~260) should now be heard clearly
+  const soft = Buffer.alloc(960);
+  for (let i = 0; i < soft.length; i += 2) {
+    soft.writeInt16LE(Math.round(Math.sin(i / 6) * 280), i);
+  }
+  assert.equal(isLoud(soft), true);
+
+  // Quiet background silence (amplitude ~30) stays rejected
+  const quiet = Buffer.alloc(960);
+  for (let i = 0; i < quiet.length; i += 2) {
+    quiet.writeInt16LE(Math.round(Math.sin(i / 6) * 30), i);
+  }
+  assert.equal(isLoud(quiet), false);
+
+  // normalizePcm16 boosts soft speech cleanly without boosting pure silence
+  const boosted = normalizePcm16(soft);
+  let peakBoosted = 0;
+  for (let i = 0; i < boosted.length; i += 2) {
+    peakBoosted = Math.max(peakBoosted, Math.abs(boosted.readInt16LE(i)));
+  }
+  assert.ok(peakBoosted >= 1000);
+  assert.equal(normalizePcm16(quiet), quiet);
+
+  // edgeDock preference option is accepted
+  assert.equal(setOption({}, "edgeDock", true).edgeDock, true);
+});
+
 test("ReaDive China-direct vision presets resolve aliases and env keys", () => {
   const presets = listPresets();
   assert.ok(presets.length >= 7);

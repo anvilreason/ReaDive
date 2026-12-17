@@ -232,10 +232,14 @@ const screens = {
         ),
         tile(
           "MCP 接入（外部 Agent）",
-          "支持复制",
+          prefs.connectedMcp?.length ? `已连通 ${prefs.connectedMcp.length} 个` : "支持复制",
           "ok",
-          "WorkBuddy / AntiGravity / Codex",
-          "一键写入或复制 MCP 配置，用你自己的 Agent 额度控电脑",
+          prefs.connectedMcp?.length
+            ? prefs.connectedMcp.join(" · ")
+            : "WorkBuddy / AntiGravity / Codex",
+          prefs.connectedMcp?.length
+            ? "在对应 Agent 对话框里可直接指挥控电脑，消耗你自己的额度"
+            : "一键写入或复制 MCP 配置，用你自己的 Agent 额度控电脑",
           () => go("mcp"),
         ),
         tile(

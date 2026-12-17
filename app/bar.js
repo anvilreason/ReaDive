@@ -37,9 +37,47 @@ video.muted = true;
 // The window is transparent, so it must never be larger than what is drawn.
 // Grow it before the bar grows and shrink it after, or the edges are cut off.
 let size = { width: 240, height: 42 },
-  shrink;
+  shrink,
+  docked = false,
+  dockTimer;
+function canDock() {
+  return (
+    !!prefs?.edgeDock &&
+    !over &&
+    !busy &&
+    !input.value.trim() &&
+    $("settings").hidden &&
+    $("sheet").hidden &&
+    ["idle", "listening"].includes(mode)
+  );
+}
+function syncDock(immediate = false) {
+  clearTimeout(dockTimer);
+  if (!canDock()) {
+    if (docked) {
+      docked = false;
+      panel.classList.remove("docked");
+      fit();
+    }
+    return;
+  }
+  if (docked) return;
+  if (immediate) {
+    docked = true;
+    panel.classList.add("docked");
+    fit();
+    return;
+  }
+  dockTimer = setTimeout(() => {
+    if (!canDock()) return;
+    docked = true;
+    panel.classList.add("docked");
+    fit();
+  }, 2200);
+}
 const measure = document.createElement("canvas").getContext("2d");
 function wantedWidth() {
+  if (docked && canDock()) return 52;
   if (!$("sheet").hidden || !$("settings").hidden) return 352;
   if (mode === "idle" && (!hint || input.value))
     return over || input.value ? 320 : 240;
@@ -116,6 +154,11 @@ function refresh() {
   $("go").setAttribute("aria-label", $("go").title);
   if (mode === "listening") wave.start();
   else wave.stop();
+  if (!canDock() && docked) {
+    docked = false;
+    panel.classList.remove("docked");
+  }
+  syncDock();
   fit();
 }
 function show(next, text = "") {
@@ -277,6 +320,10 @@ function finish({ kind, text, notice: problem }) {
 
 panel.onmouseenter = () => {
   over = true;
+  if (docked) {
+    docked = false;
+    panel.classList.remove("docked");
+  }
   refresh();
 };
 panel.onmouseleave = () => {
@@ -374,8 +421,25 @@ async function startVoice(automatic) {
     wave.set(loudness(data));
     sky.send("audio", data);
   };
-  context
-    .createMediaStreamSource(stream)
+  const source = context.createMediaStreamSource(stream);
+  // Voice front-end conditioning: high-pass filter cuts AC/fan/desk rumble (< 95Hz),
+  // gentle dynamics compressor + gain lifts soft conversational speech cleanly for Whisper.
+  const highpass = context.createBiquadFilter();
+  highpass.type = "highpass";
+  highpass.frequency.value = 95;
+  highpass.Q.value = 0.7;
+  const compressor = context.createDynamicsCompressor();
+  compressor.threshold.value = -34;
+  compressor.knee.value = 18;
+  compressor.ratio.value = 4;
+  compressor.attack.value = 0.005;
+  compressor.release.value = 0.12;
+  const boost = context.createGain();
+  boost.gain.value = 2.2;
+  source
+    .connect(highpass)
+    .connect(compressor)
+    .connect(boost)
     .connect(processor)
     .connect(context.destination);
   await context.resume();

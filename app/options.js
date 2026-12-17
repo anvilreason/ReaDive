@@ -18,6 +18,7 @@ const options = {
     typeof value === "string" && languageCode(value) === value,
   preferences: (value) => typeof value === "string" && value.length <= 3000,
   show: (value) => ["bar", "dock", "both"].includes(value),
+  edgeDock: flag,
   setupStep: (value) =>
     typeof value === "string" && /^[a-z]{1,20}$/.test(value),
 };

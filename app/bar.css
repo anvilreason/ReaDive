@@ -25,6 +25,7 @@
   height: 28px;
   padding: 0;
   place-items: center;
+  position: relative;
   transition: transform var(--motion-quick) var(--ease-out);
   width: 28px;
 }
@@ -33,6 +34,54 @@
 }
 #appBtn:active {
   transform: scale(0.95);
+}
+.orb-dot {
+  border: 2px solid var(--color-surface-solid);
+  border-radius: 50%;
+  bottom: -2px;
+  display: none;
+  height: 10px;
+  position: absolute;
+  right: -2px;
+  width: 10px;
+}
+#bar.docked {
+  border-radius: 999px;
+}
+#bar.docked #command {
+  gap: 0;
+  justify-content: center;
+  padding: 0;
+}
+#bar.docked #command > :not(#appBtn) {
+  display: none !important;
+}
+#bar.docked #appBtn {
+  height: 32px;
+  width: 32px;
+}
+#bar.docked #command img {
+  height: 30px;
+  width: 30px;
+}
+#bar.docked .orb-dot {
+  background: var(--color-ok);
+  display: block;
+}
+#bar.docked.listening .orb-dot {
+  animation: orbPulse 1.6s ease-in-out infinite;
+  background: var(--color-ice);
+}
+@keyframes orbPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-ice) 65%, transparent);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 0 5px transparent;
+    transform: scale(1.14);
+  }
 }
 #command img {
   border-radius: var(--radius-small);

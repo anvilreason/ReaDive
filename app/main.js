@@ -493,6 +493,28 @@ function change(name, value) {
   refreshSettings();
   return settings();
 }
+function detectConnectedMcp() {
+  const { buildClientConfigs } = require("./mcp/server");
+  const binPath = path.join(__dirname, "../bin/readive-mcp.js");
+  const configs = buildClientConfigs(binPath);
+  const connected = [];
+  const hasJsonServer = (p) => {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(p, "utf8"));
+      return Boolean(parsed?.mcpServers?.readive);
+    } catch {
+      return false;
+    }
+  };
+  if (hasJsonServer(configs.antigravity.configPath)) connected.push("AntiGravity");
+  if (hasJsonServer(configs.workbuddy.configPath)) connected.push("WorkBuddy");
+  if (hasJsonServer(configs.claudeCode.configPath)) connected.push("Claude Code");
+  try {
+    const toml = fs.readFileSync(configs.codex.configPath, "utf8");
+    if (/\[mcp_servers\.readive\]/.test(toml)) connected.push("Codex");
+  } catch {}
+  return connected;
+}
 function settings() {
   if (waylandOnly)
     return {
@@ -533,6 +555,8 @@ function settings() {
     shortcutKeys: labels(shortcut),
     shortcutFixed: !!driver.gnome,
     show: config.show || "both",
+    edgeDock: !!config.edgeDock,
+    connectedMcp: detectConnectedMcp(),
     startAtLogin: loginStatus.enabled,
     startAtLoginAvailable: loginStatus.available,
     startAtLoginError: loginStatus.error,
@@ -980,6 +1004,9 @@ async function release() {
 function watchEscape() {
   if (!globalShortcut.isRegistered("Escape"))
     globalShortcut.register("Escape", () => {
+      // Immediate millisecond brake before any teardown work.
+      live?.interrupt();
+      guard.controller?.abort();
       const now = Date.now();
       if (now - escapeTime < 1000) {
         stop();
@@ -1092,7 +1119,7 @@ function arm() {
         finish(tr("Paused. You took over."), "paused");
       }
     },
-    driver.hypr ? 140 : 45,
+    driver.hypr ? 140 : 10,
   ));
 }
 let requestId = 0;
@@ -1251,16 +1278,44 @@ async function execute(steps, localOnly, resolveStep) {
   const bounds = compositor ? await driver.monitor() : primary().bounds;
   const mode = pointerMode(config.pointerMode);
   let last = await cursor(),
-    result = "";
+    result = "",
+    tookOver = false,
+    execReading = false,
+    parkedForClick = false;
+  const pause = (ms) => delay(ms, undefined, { signal });
+  // High-frequency (10ms) takeover monitor running continuously DURING execution
+  // so sliding the mouse aborts delays, screenshot waits, and steps in < 10ms.
+  const execMonitor = setInterval(async () => {
+    if (execReading || tookOver || token !== epoch) return;
+    execReading = true;
+    try {
+      const cur = await cursor();
+      if (token !== epoch || tookOver) return;
+      if (movedDeliberately(last, cur, config.pointerMode)) {
+        tookOver = true;
+        guard.controller.abort();
+        live?.interrupt();
+      }
+    } catch {
+      // Ignore transient cursor read failures during shutdown.
+    } finally {
+      execReading = false;
+    }
+  }, driver.hypr ? 120 : 10);
   const check = async (reviewed = false) => {
+    if (tookOver) throw Error("Paused · You took control");
     if (token !== epoch) throw Error("Cancelled");
     const current = await cursor();
     if (reviewed) last = current;
+    if (tookOver) throw Error("Paused · You took control");
     if (token !== epoch) throw Error("Cancelled");
-    if (movedDeliberately(last, current, config.pointerMode))
+    if (movedDeliberately(last, current, config.pointerMode)) {
+      tookOver = true;
       throw Error("Paused · You took control");
+    }
     return current;
   };
+  try {
   for (const [index, step] of steps.entries()) {
     let s = step;
     if (resolveStep) {
@@ -1271,6 +1326,7 @@ async function execute(steps, localOnly, resolveStep) {
       validate([s]);
     }
     const a = s.action;
+    if (tookOver) throw Error("Paused · You took control");
     if (token !== epoch) throw Error("Cancelled");
     const pointerInput = a.includes("click") || a === "scroll";
     let observed;
@@ -1306,15 +1362,17 @@ async function execute(steps, localOnly, resolveStep) {
     const before = localOnly
       ? {}
       : await guard.before(s, check, { requireReview: !!resolveStep });
+    if (tookOver) throw Error("Paused · You took control");
     if (token !== epoch) throw Error("Cancelled");
     const verify = async () => {
       if (localOnly) return;
+      if (tookOver) throw Error("Paused · You took control");
       if (token !== epoch) throw Error("Cancelled");
       const feedback = await guard.after(s, index < steps.length - 1);
       if (feedback) result = [result, feedback].filter(Boolean).join(" ");
     };
     if (before.pressed) {
-      await delay(55);
+      await pause(55);
       await verify();
       if (guard.unverified) break;
       continue;
@@ -1354,13 +1412,13 @@ async function execute(steps, localOnly, resolveStep) {
     }
     if (a === "open") {
       await openProgram(s.text);
-      if (!localOnly) await delay(220);
+      if (!localOnly) await pause(220);
       await verify();
       if (guard.unverified) break;
       continue;
     }
     if (a === "wait") {
-      await delay(400);
+      await pause(400);
       continue;
     }
     if (mac && !systemPreferences.isTrustedAccessibilityClient(false))
@@ -1385,9 +1443,9 @@ async function execute(steps, localOnly, resolveStep) {
         await driver.move(
           mac || compositor ? last : screen.dipToScreenPoint(last),
         );
-        if (frames > 1) await delay(12);
+        if (frames > 1) await pause(12);
       }
-      if (a.includes("click")) await delay(15);
+      if (a.includes("click")) await pause(15);
       if (
         a.includes("click") ||
         (a === "scroll" && process.platform === "win32")
@@ -1396,7 +1454,8 @@ async function execute(steps, localOnly, resolveStep) {
     }
     if (pointerInput) {
       if (visibility.park(last)) {
-        await delay(35);
+        parkedForClick = true;
+        await pause(35);
         observed = await check();
       }
       if (process.platform === "win32")
@@ -1414,10 +1473,18 @@ async function execute(steps, localOnly, resolveStep) {
         a === "right_click" ? "right" : "left",
         a === "double_click" ? 2 : 1,
       );
+      if (parkedForClick) {
+        parkedForClick = false;
+        visibility.restore();
+      }
     }
     if (a === "scroll") {
       await check();
       await driver.scroll(s.dy);
+      if (parkedForClick) {
+        parkedForClick = false;
+        visibility.restore();
+      }
     }
     if (a === "press") {
       await checkKeys();
@@ -1440,12 +1507,12 @@ async function execute(steps, localOnly, resolveStep) {
         ClipboardItem,
         signal,
         beforeSend: async () => {
-          await delay(60);
+          await pause(60);
           await checkKeys();
         },
         send: async () => {
           await driver.paste();
-          await delay(250);
+          await pause(250);
         },
       });
     else if (a === "type" && process.platform === "win32")
@@ -1455,7 +1522,7 @@ async function execute(steps, localOnly, resolveStep) {
         check,
         (ms) => {
           if (!localOnly && token === epoch) live?.typingPause?.(ms);
-          return delay(ms);
+          return pause(ms);
         },
         target,
       );
@@ -1465,15 +1532,22 @@ async function execute(steps, localOnly, resolveStep) {
         : s.text.match(/.{1,60}/gsu)) {
         await checkKeys();
         await driver.type(chunk, signal);
-        await delay(12);
+        await pause(12);
       }
     }
     if (a === "type") guard.wrote(s.text);
-    if (!localOnly) await delay(config.slow ? 250 : 55);
+    if (!localOnly) await pause(config.slow ? 250 : 55);
     await verify();
     if (guard.unverified) break;
   }
   return result;
+  } catch (err) {
+    if (tookOver) throw Error("Paused · You took control");
+    throw err;
+  } finally {
+    clearInterval(execMonitor);
+    if (parkedForClick) visibility.restore();
+  }
 }
 // The model ChatGPT picked when nobody chose one.
 let chosen = "";
@@ -1513,10 +1587,10 @@ function connect() {
   }[mode];
   let settled;
   function prepare() {
-    if (!reviewing() && visibility.park()) {
-      presence?.setToolTip(voice ? listeningTip() : tr("ReaDive · Working"));
-      settled = delay(55);
-    }
+    // Keep the top floating bubble bar ALWAYS visible while processing a task
+    // so the user never wonders if ReaDive vanished or froze.
+    presence?.setToolTip(voice ? listeningTip() : tr("ReaDive · Working"));
+    settled = undefined;
   }
   return (live = new Client(key, {
     prepare,
@@ -1657,6 +1731,7 @@ handle("mcpSetup", (action) => {
     };
     fs.mkdirSync(path.dirname(targetPath), { recursive: true });
     fs.writeFileSync(targetPath, JSON.stringify(next, null, 2) + "\n", "utf8");
+    refreshSettings();
     return { ok: true, installed: true, path: targetPath, configs };
   };
   if (action === "install-workbuddy") {
@@ -2218,8 +2293,10 @@ else
     const toggle = () => {
       if (!bar.isVisible() && setup?.pressed()) return;
       // Pressing the global shortcut while a task is actively running immediately
-      // terminates execution (explicit user stop via shortcut).
+      // terminates execution with millisecond latency.
       if (busy) {
+        live?.interrupt();
+        guard.controller?.abort();
         stop();
         end("note", "已通过快捷键停止");
         return;
