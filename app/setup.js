@@ -30,19 +30,19 @@ const here = () =>
         : "this computer",
   );
 const heights = {
-  home: 0.72,
   welcome: 0,
-  mic: 0.12,
-  voice: 0.12,
-  ai: 0.24,
-  chatgpt: 0.24,
-  local: 0.24,
-  key: 0.24,
-  server: 0.24,
-  mcp: 0.24,
-  access: 0.36,
-  shortcut: 0.47,
-  practice: 0.56,
+  mic: 0.16,
+  voice: 0.16,
+  ai: 0.34,
+  chatgpt: 0.34,
+  local: 0.34,
+  key: 0.34,
+  server: 0.34,
+  mcp: 0.34,
+  access: 0.52,
+  home: 0.7,
+  shortcut: 0.84,
+  practice: 0.9,
   ready: 1,
 };
 const path = () => [
@@ -54,6 +54,15 @@ const path = () => [
   "practice",
   "ready",
 ];
+const railStops = () => [
+  { step: "welcome", label: "欢迎页" },
+  { step: "mic", label: "语音与麦克风" },
+  { step: "ai", label: "模型与 Agent" },
+  ...(prefs?.platform === "win32" ? [] : [{ step: "access", label: "系统权限" }]),
+  { step: "home", label: "ReaDive 控制台" },
+  { step: "shortcut", label: "全局快捷键" },
+  { step: "ready", label: "就绪起飞" },
+];
 const place = {
   voice: "mic",
   chatgpt: "ai",
@@ -63,11 +72,21 @@ const place = {
   mcp: "ai",
 };
 const at = (name) => path().indexOf(place[name] || name);
+const railIndex = (name) => {
+  const stops = railStops();
+  const mapped = place[name] || (name === "practice" ? "shortcut" : name);
+  const idx = stops.findIndex((s) => s.step === mapped);
+  return idx >= 0 ? idx : 0;
+};
 
+let railDragging = false;
+let railTipNode = null;
 function rail() {
-  const last = path().length - 1;
-  const idx = at(step);
-  const now = idx >= 0 ? idx / last : heights[step] ?? 0;
+  const el = $("rail");
+  const stops = railStops();
+  const last = Math.max(1, stops.length - 1);
+  const railH = Math.max(220, el.clientHeight || 368);
+  const now = railIndex(step) / last;
   const ticks = [];
   for (let i = 0; i <= last * 4; i++) {
     const part = i / (last * 4);
@@ -75,16 +94,98 @@ function rail() {
     ticks.push(
       h("i", {
         class: classes.join(" ").trim() || null,
-        style: `top:${(1 - part) * 368}px`,
+        style: `top:${(1 - part) * railH}px`,
       }),
     );
   }
-  const before = $("needle")?.style.top || "368px";
+  const before = $("needle")?.style.top || `${railH}px`;
   const needle = h("i", { id: "needle", style: "top:" + before });
-  $("rail").replaceChildren(...ticks, needle);
+  railTipNode = h("span", { id: "railTip" });
+  el.replaceChildren(...ticks, needle, railTipNode);
   needle.getBoundingClientRect();
-  needle.style.top = (1 - now) * 368 - 0.7 + "px";
+  needle.style.top = (1 - now) * railH - 1.5 + "px";
 }
+function initMagicRail() {
+  const el = $("rail");
+  let previewStep = "";
+  const calc = (clientY) => {
+    const rect = el.getBoundingClientRect();
+    const relY = Math.max(0, Math.min(rect.height, clientY - rect.top));
+    const ratio = rect.height ? 1 - relY / rect.height : 0;
+    const stops = railStops();
+    const idx = Math.max(
+      0,
+      Math.min(stops.length - 1, Math.round(ratio * (stops.length - 1))),
+    );
+    return { relY, ratio, target: stops[idx] };
+  };
+  const showTip = (relY, label) => {
+    if (!railTipNode) return;
+    railTipNode.textContent = label;
+    railTipNode.style.top = relY + "px";
+    railTipNode.classList.add("show");
+  };
+  el.addEventListener("pointermove", (e) => {
+    if (!prefs) return;
+    const { relY, ratio, target } = calc(e.clientY);
+    showTip(relY, target.label);
+    if (!railDragging) return;
+    const needle = $("needle");
+    if (needle) needle.style.top = relY - 1.5 + "px";
+    scene.scrub(ratio);
+    if (target.step !== previewStep && target.step !== step) {
+      previewStep = target.step;
+      go(target.step, "", { fromRail: true });
+      const nextNeedle = $("needle");
+      if (nextNeedle) nextNeedle.style.top = relY - 1.5 + "px";
+      showTip(relY, target.label);
+    }
+  });
+  el.addEventListener("pointerdown", (e) => {
+    if (!prefs) return;
+    e.preventDefault();
+    railDragging = true;
+    previewStep = step;
+    el.classList.add("dragging");
+    el.setPointerCapture?.(e.pointerId);
+    const { relY, ratio, target } = calc(e.clientY);
+    const needle = $("needle");
+    if (needle) needle.style.top = relY - 1.5 + "px";
+    scene.scrub(ratio);
+    showTip(relY, target.label);
+    if (target.step !== step) {
+      previewStep = target.step;
+      go(target.step, "", { fromRail: true });
+      const nextNeedle = $("needle");
+      if (nextNeedle) nextNeedle.style.top = relY - 1.5 + "px";
+      showTip(relY, target.label);
+    }
+  });
+  const endDrag = (e) => {
+    if (!railDragging) return;
+    railDragging = false;
+    el.classList.remove("dragging");
+    try {
+      el.releasePointerCapture?.(e.pointerId);
+    } catch {}
+    const { target } = calc(e.clientY);
+    if (target.step !== step) {
+      go(target.step);
+    } else {
+      scene.climb(heights[step] ?? 0.5);
+      rail();
+    }
+  };
+  el.addEventListener("pointerup", endDrag);
+  el.addEventListener("pointercancel", endDrag);
+  el.addEventListener("pointerleave", () => {
+    if (!railDragging && railTipNode) railTipNode.classList.remove("show");
+  });
+  window.addEventListener("resize", () => {
+    if (prefs) rail();
+  });
+}
+initMagicRail();
 const announce = (text) => ($("live").textContent = text);
 function copy(title, text, top) {
   const order = tr("Step {now} of {total}", {
@@ -106,7 +207,7 @@ const foot = (...right) =>
   h(
     ".foot.in.d3",
     null,
-    !(step === "welcome" || step === "home" || (single && step === start)) &&
+    !["welcome", "home"].includes(step) &&
       round("back", tr("Back"), "back", goBack),
     h("span.gap"),
     ...right,
@@ -141,12 +242,17 @@ const line = (state, title, detail, right) => {
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let start;
-function go(next, problem = "") {
+const navHistory = [];
+function go(next, problem = "", opts = {}) {
+  if (!opts.back && !opts.fromRail && step && step !== next) {
+    navHistory.push(step);
+    if (navHistory.length > 20) navHistory.shift();
+  }
   token++;
   trouble = problem;
   step = next;
   if (next !== "voice") asked = false;
-  scene.climb(heights[next]);
+  if (!opts.fromRail) scene.climb(heights[next] ?? 0.5);
   $("win").classList.toggle("bright", next === "ready");
   rail();
   sky.send("step", next);
@@ -155,16 +261,23 @@ function go(next, problem = "") {
   (view.querySelector("input") || view.querySelector("h1"))?.focus();
 }
 function after() {
-  if (start === "home" && step !== "home") return go("home");
+  if (prefs?.onboarded && step !== "home") return go("home");
   if (single) return sky.send("close");
   const list = path();
-  go(list[at(step) + 1]);
+  go(list[at(step) + 1] || "home");
 }
 function goBack() {
-  if (start === "home" && ["ai", "access", "shortcut", "mcp"].includes(step))
-    return go("home");
-  if (place[step]) return go(trouble && step !== "voice" ? step : place[step]);
-  go(path()[at(step) - 1]);
+  if (place[step])
+    return go(trouble && step !== "voice" ? step : place[step], "", {
+      back: true,
+    });
+  if (navHistory.length) {
+    const prev = navHistory.pop();
+    if (prev && prev !== step && screens[prev]) return go(prev, "", { back: true });
+  }
+  if (prefs?.onboarded) return go("home", "", { back: true });
+  const prevIdx = Math.max(0, at(step) - 1);
+  go(path()[prevIdx] || "welcome", "", { back: true });
 }
 // The keys as they are printed, and as people say them.
 const signs = { "⌃": "control", "⌥": "option", "⌘": "command", "⇧": "shift" };
@@ -263,10 +376,7 @@ const screens = {
       ),
       foot(
         btn("sec", "悬浮条设置", () => sky.invoke("setup", "openBarSettings")),
-        primary("唤出顶部悬浮条", async () => {
-          await sky.invoke("setup", "showBar");
-          sky.send("close");
-        }),
+        primary("唤出顶部悬浮条", () => sky.invoke("setup", "showBar")),
       ),
     );
   },

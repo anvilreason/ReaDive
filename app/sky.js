@@ -13,17 +13,21 @@ const light = [
   ["#08205a", "#1d5dc0", "#8fcbf6", "#051233"],
   ["#0f5bd6", "#49a5f8", "#d9f2ff", "#123c86"],
 ].map((row) => row.map(hex));
-const rows = [
+const rowSpecs = [
   [292, 150, 0.011, 3],
   [342, 140, 0.0125, 41],
   [396, 128, 0.0105, 87],
   [462, 112, 0.0095, 133],
   [540, 96, 0.008, 211],
-].map(([y, tall, rate, seed]) => ({
-  y,
-  tall,
-  heights: Array.from({ length: 241 }, (_, i) => ridge(i * 3 * rate, seed)),
-}));
+];
+function buildRows(width) {
+  const count = Math.ceil(width / 3) + 2;
+  return rowSpecs.map(([y, tall, rate, seed]) => ({
+    y,
+    tall,
+    heights: Array.from({ length: count }, (_, i) => ridge(i * 3 * rate, seed)),
+  }));
+}
 function puff(seed, flat) {
   const canvas = document.createElement("canvas");
   canvas.width = 420;
@@ -54,13 +58,26 @@ class Sky {
     this.still = matchMedia("(prefers-reduced-motion: reduce)");
     this.clouds = [puff(5), puff(23), puff(61), puff(90, true)];
     this.last = 0;
+    this.cachedWidth = 0;
+    this.rows = buildRows(720);
     document.addEventListener("visibilitychange", () => this.run());
+    window.addEventListener("resize", () => {
+      this.draw(this.still.matches ? 52000 : performance.now());
+    });
   }
   climb(to) {
     this.from = this.height;
     this.target = to;
     this.began = performance.now();
+    this.scrubbing = false;
     this.run();
+  }
+  // Real-time 60fps scrubbing while dragging the Magic Rail.
+  scrub(to) {
+    const clamped = Math.max(0, Math.min(1, to));
+    this.scrubbing = true;
+    this.height = this.from = this.target = clamped;
+    this.draw(this.still.matches ? 52000 : performance.now());
   }
   run() {
     if (this.frame || document.hidden) return;
@@ -70,12 +87,14 @@ class Sky {
       // 30 frames a second is enough for mist and stars.
       if (time - this.last > 30) {
         this.last = time;
-        const t = this.still.matches
-          ? 1
-          : Math.min(1, (time - (this.began ?? 0)) / 1400);
-        const ease = 1 - (1 - t) ** 3;
-        this.height =
-          (this.from ?? 0) + (this.target - (this.from ?? 0)) * ease;
+        if (!this.scrubbing) {
+          const t = this.still.matches
+            ? 1
+            : Math.min(1, (time - (this.began ?? 0)) / 1400);
+          const ease = 1 - (1 - t) ** 3;
+          this.height =
+            (this.from ?? 0) + (this.target - (this.from ?? 0)) * ease;
+        }
         this.draw(this.still.matches ? 52000 : time);
         if (this.still.matches) return;
       }
@@ -86,11 +105,19 @@ class Sky {
   draw(time) {
     const { canvas, height: up } = this;
     const ratio = Math.min(2, devicePixelRatio) || 1;
-    const width = Math.round(720 * ratio);
-    if (canvas.width !== width) {
-      canvas.width = width;
-      canvas.height = Math.round(596 * ratio);
+    const W = Math.max(720, Math.round(canvas.clientWidth || window.innerWidth || 720));
+    const H = Math.max(596, Math.round(canvas.clientHeight || window.innerHeight || 596));
+    const pxW = Math.round(W * ratio);
+    const pxH = Math.round(H * ratio);
+    if (canvas.width !== pxW || canvas.height !== pxH) {
+      canvas.width = pxW;
+      canvas.height = pxH;
     }
+    if (W > this.cachedWidth) {
+      this.cachedWidth = W;
+      this.rows = buildRows(W);
+    }
+    const yScale = H / 596;
     const c = canvas.getContext("2d");
     const half = up < 0.5 ? 0 : 1;
     const t = (up - half * 0.5) / 0.5;
@@ -98,42 +125,49 @@ class Sky {
       mix(color, light[half + 1][i], t),
     );
     c.setTransform(ratio, 0, 0, ratio, 0, 0);
-    let g = c.createLinearGradient(0, 0, 0, 470);
+    let g = c.createLinearGradient(0, 0, 0, H * 0.8);
     g.addColorStop(0, css(top));
     g.addColorStop(0.55, css(middle));
     g.addColorStop(1, css(horizon));
     c.fillStyle = g;
-    c.fillRect(0, 0, 720, 600);
+    c.fillRect(0, 0, W, H);
     const stars = 1 - smooth(0.1, 0.5, up);
-    if (stars > 0)
-      for (let i = 0; i < 120; i++) {
-        const y = hash(i + 9) * 340;
+    if (stars > 0) {
+      const starCount = Math.round((120 * W) / 720);
+      for (let i = 0; i < starCount; i++) {
+        const y = hash(i + 9) * (H * 0.58);
         const twinkle = 0.75 + 0.25 * Math.sin(time / 900 + i);
         const size = hash(i + 200) > 0.93 ? 1.9 : 1.05;
-        c.fillStyle = `rgba(225,240,255,${stars * (0.2 + 0.7 * hash(i + 50)) * (1 - y / 400) * twinkle})`;
-        c.fillRect(hash(i) * 720, y + up * 90, size, size);
+        c.fillStyle = `rgba(225,240,255,${stars * (0.2 + 0.7 * hash(i + 50)) * (1 - y / (H * 0.68)) * twinkle})`;
+        c.fillRect(hash(i) * W, y + up * 90 * yScale, size, size);
       }
-    const glow = 330 - up * 60;
-    g = c.createRadialGradient(540, glow, 0, 540, glow, 380);
+    }
+    const glowX = W * 0.75;
+    const glowY = (330 - up * 60) * yScale;
+    const glowR = Math.max(380, W * 0.54);
+    g = c.createRadialGradient(glowX, glowY, 0, glowX, glowY, glowR);
     g.addColorStop(0, css(mix(horizon, [255, 255, 255], 0.5), 0.5));
     g.addColorStop(1, css(horizon, 0));
     c.fillStyle = g;
-    c.fillRect(0, 0, 720, 600);
+    c.fillRect(0, 0, W, H);
     const fall = smooth(0.68, 1, up);
-    for (const [depth, row] of rows.entries()) {
-      const y = row.y + up * 26 * depth + fall * (120 + depth * 95);
+    const steps = Math.ceil(W / 3);
+    for (const [depth, row] of this.rows.entries()) {
+      const y =
+        (row.y + up * 26 * depth + fall * (120 + depth * 95)) * yScale;
+      const tall = row.tall * (0.85 + 0.15 * yScale);
       const color = mix(
         mix(horizon, middle, 0.35),
         ink,
         [0.2, 0.42, 0.63, 0.83, 0.97][depth],
       );
       c.beginPath();
-      c.moveTo(0, 600);
-      for (let i = 0; i <= 240; i++)
-        c.lineTo(i * 3, y - (row.heights[i] - 0.42) * row.tall * 1.5);
-      c.lineTo(720, 600);
+      c.moveTo(0, H + 4);
+      for (let i = 0; i <= steps; i++)
+        c.lineTo(i * 3, y - (row.heights[i] - 0.42) * tall * 1.5);
+      c.lineTo(W, H + 4);
       c.closePath();
-      g = c.createLinearGradient(0, y - 80, 0, y + 130);
+      g = c.createLinearGradient(0, y - 80 * yScale, 0, y + 130 * yScale);
       g.addColorStop(0, css(color));
       g.addColorStop(
         1,
@@ -148,29 +182,32 @@ class Sky {
       c.lineWidth = 1;
       c.stroke();
       if (depth < 4 && up < 0.9) {
-        const drift = ((time / 1000) * (0.4 + depth * 0.35)) % 360;
+        const drift = ((time / 1000) * (0.4 + depth * 0.35)) % 420;
         c.globalAlpha = 0.13 * (1 - fall);
-        c.drawImage(this.clouds[3], drift - 240, y - 70, 560, 150);
-        c.drawImage(this.clouds[3], drift + 150, y - 60, 560, 150);
+        for (let mx = drift - 420; mx < W + 240; mx += 390) {
+          c.drawImage(this.clouds[3], mx, y - 70 * yScale, 560, 150 * yScale);
+        }
         c.globalAlpha = 1;
       }
     }
     const cover = smooth(0.66, 0.98, up);
     if (cover <= 0) return;
     c.globalAlpha = cover;
+    const span = Math.max(1140, W + 420);
+    const cols = Math.max(6, Math.ceil(span / 185));
     for (let r = 0; r < 5; r++)
-      for (let i = 0; i < 6; i++) {
-        const scale = (0.9 + r * 0.32) * 0.8;
+      for (let i = 0; i < cols; i++) {
+        const scale = (0.9 + r * 0.32) * 0.8 * Math.min(1.25, 0.9 + 0.1 * yScale);
         const x =
-          ((i * 190 + r * 83 + (time / 1000) * (2 + r * 2.2)) % 1140) - 330;
-        const y = 292 + r * 62 + (1 - cover) * 260;
+          ((i * 190 + r * 83 + (time / 1000) * (2 + r * 2.2)) % span) - 330;
+        const y = (292 + r * 62 + (1 - cover) * 260) * yScale;
         c.drawImage(this.clouds[(i + r) % 3], x, y, 420 * scale, 200 * scale);
       }
     c.globalAlpha = 1;
-    g = c.createLinearGradient(0, 400, 0, 560);
+    g = c.createLinearGradient(0, H * 0.67, 0, H * 0.94);
     g.addColorStop(0, "rgba(236,247,255,0)");
     g.addColorStop(1, `rgba(236,247,255,${0.96 * cover})`);
     c.fillStyle = g;
-    c.fillRect(0, 400, 720, 200);
+    c.fillRect(0, H * 0.67, W, H * 0.34);
   }
 }

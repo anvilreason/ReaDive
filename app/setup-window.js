@@ -137,15 +137,21 @@ class Setup {
     const win = (this.window = this.create("setup", {
       width,
       height,
+      minWidth: Math.round(size.width * Math.min(1, scale)),
+      minHeight: Math.round(size.height * Math.min(1, scale)),
+      resizable: true,
+      maximizable: true,
       x: Math.round(workArea.x + (workArea.width - width) / 2),
       // A little below the middle leaves room for the bar above it.
       y: Math.round(
         workArea.y + Math.max(0, (workArea.height - height) * 0.55),
       ),
     }));
-    win.webContents.on("did-finish-load", () =>
-      win.webContents.setZoomFactor(scale),
-    );
+    if (scale < 1) {
+      win.webContents.on("did-finish-load", () =>
+        win.webContents.setZoomFactor(scale),
+      );
+    }
     whenDrawn(win, () => {
       if (win.isDestroyed()) return;
       win.show();

@@ -647,20 +647,27 @@ handle("setup", async (action, value) => {
   }
   if (action === "quiet") return setup.stopTrial();
   if (action === "openShortcut") {
-    setup.close();
+    // Keep the App Console open & in place; surface the top floating bar directly
+    // to the Shortcut settings page without leaving the App.
     await show();
-    ui("settings", "shortcut");
+    ui("open", "shortcut");
     return;
   }
   if (action === "openBarSettings") {
-    setup.close();
+    // Keep the App Console open & in place; open the floating bar Settings dropdown
+    // right above it (screenshot 2 behavior).
     await show();
-    ui("settings", "main");
+    ui("open", "main");
     return;
   }
   if (action === "showBar") {
-    await show();
-    if (config.autoListen && config.voice !== false && !voice) ui("listen");
+    // Summon the top floating bar cleanly WITHOUT closing the App window and
+    // WITHOUT automatically starting voice recognition.
+    if (bar && !bar.isDestroyed()) {
+      if (visibility) visibility.parked = false;
+      bar.showInactive();
+      if (mac) bar.moveTop();
+    }
     return;
   }
   if (action === "finish") {
@@ -2323,12 +2330,26 @@ else
         end("note", "已通过快捷键停止");
         return;
       }
+      // Inside the ReaDive App Console: only toggle the top floating bubble bar
+      // cleanly without disturbing, flashing, or hiding the App Console window.
+      if (setup?.active) {
+        if (bar.isVisible()) {
+          stop();
+          bar.hide();
+        } else {
+          if (visibility) visibility.parked = false;
+          bar.showInactive();
+          if (mac) bar.moveTop();
+        }
+        return;
+      }
       if (bar.isVisible() && (bar.isFocused() || voice)) {
         stop();
         bar.hide();
       } else {
+        // Summoning the bar and starting voice recognition are two separate actions:
+        // show the floating bar cleanly without auto-starting the microphone.
         open();
-        if (config.autoListen && config.voice !== false && !voice) ui("listen");
       }
     };
     hotkey = new Hotkey(globalShortcut, toggle);
