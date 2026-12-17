@@ -12,7 +12,7 @@ const RESUME_RE =
 // Single-syllable fillers, short acknowledgments, laughter, or casual room replies
 // that have zero computer-control intent.
 const FILLER_RE =
-  /^(?:嗯+|啊+|哦+|呃+|额+|唉+|哎+|哎呀|哈哈+|呵呵+|嘿嘿+|好的|好吧|好嘞|好呀|行|行吧|可以啊|对|对对对|是的|没错|知道[了啦]?|明白[了啦]?|没事|没关系|谢谢|谢了|多谢|辛苦[了啦]?|等一下|稍等|马上|来了|拜拜|再见|喂+|你好啊?|吃了吗|我去|卧槽|ok|okay|yeah|yep|nope|uh+|um+|hmm+|thanks|thank you|bye)[。！!.,？?]*$/i;
+  /^(?:(?:嗯+|啊+|哦+|呃+|额+|唉+|哎+|哎呀|哈哈+|呵呵+|嘿嘿+|好的|好吧|好嘞|好呀|行|行吧|可以啊|对|对对对|是的|没错|我?知道[了啦]?|明白[了啦]?|没事|没关系|谢谢|谢了|多谢|辛苦[了啦]?|等一下|稍等|马上|来了|拜拜|再见|喂+|你好啊?|吃了吗|我去|卧槽|ok|okay|yeah|yep|nope|uh+|um+|hmm+|thanks|thank you|bye)[，,\s]*){1,3}[。！!.,？?]*$/i;
 
 // Desktop action cues: if present, never classify as side-talk.
 const ACTION_CUE_RE =
