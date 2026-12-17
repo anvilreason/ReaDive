@@ -485,7 +485,6 @@ function change(name, value) {
   write(next);
   if (name === "automaticUpdates") updates.schedule(value);
   if (name === "show") applyPresence();
-  if (name === "edgeDock" && value) snapBar();
   // These shape a session, so the next request starts a new one.
   if (
     ["language", "preferences", "speed", "localVoice", "voice"].includes(name)
@@ -534,7 +533,7 @@ function settings() {
     shortcutKeys: labels(shortcut),
     shortcutFixed: !!driver.gnome,
     show: config.show || "both",
-    edgeDock: !!config.edgeDock,
+    edgeDock: true,
     activeAgent: config.activeAgent || "",
     activeAgentModel: config.activeAgentModel || "",
     startAtLogin: loginStatus.enabled,
@@ -873,12 +872,13 @@ handle("testAccess", async () => {
 });
 const layout = new BarBounds();
 let snapping = false;
-let snapTimer;
+let ignoreMoveUntil = 0;
 function snapBar() {
-  if (!bar || bar.isDestroyed() || !config.edgeDock) return;
+  if (!bar || bar.isDestroyed()) return;
   const current = bar.getBounds();
   const snapped = layout.snap(screen, current);
   snapping = true;
+  ignoreMoveUntil = Date.now() + 260;
   try {
     bar.setBounds({
       x: snapped.x,
@@ -890,21 +890,33 @@ function snapBar() {
   } finally {
     setTimeout(() => {
       snapping = false;
-    }, 60);
+    }, 120);
   }
-  ui("dockPos", snapped.dock);
+  let pointerInside;
+  try {
+    const p = screen.getCursorScreenPoint();
+    pointerInside =
+      p.x >= snapped.x &&
+      p.x <= snapped.x + snapped.width &&
+      p.y >= snapped.y &&
+      p.y <= snapped.y + snapped.height;
+  } catch {
+    pointerInside = undefined;
+  }
+  ui("dockPos", { dock: snapped.dock, pointerInside });
 }
 function position(size) {
   const bounds = bar.getBounds();
   const next = layout.fit(screen, bounds, size);
   if (Object.keys(next).some((key) => next[key] !== bounds[key])) {
     snapping = true;
+    ignoreMoveUntil = Date.now() + 260;
     try {
       bar.setBounds(next);
     } finally {
       setTimeout(() => {
         snapping = false;
-      }, 60);
+      }, 120);
     }
   }
   // macOS draws the shadow from the shape of the window's contents.
@@ -2351,10 +2363,14 @@ else
     });
     let dragWatcher = null;
     bar.on("move", () => {
-      if (snapping || !config.edgeDock) return;
-      // Never snap while the user is still holding the left mouse button down!
-      // Follow the cursor smoothly 1:1, then snap ONCE the instant the mouse is released.
+      if (snapping || Date.now() < ignoreMoveUntil) return;
+      // Only genuine user drags (left mouse button physically held down) may trigger
+      // edge-snapping. Programmatic setBounds / hover expand / macOS layout nudges
+      // have mouseDown === false and MUST be ignored to guarantee zero flicker.
+      const buttonDown = driver.mouseDown?.();
+      if (buttonDown === false) return;
       if (dragWatcher) return;
+      ui("dragging", true);
       let idleTicks = 0;
       let lastBounds = bar.getBounds();
       dragWatcher = setInterval(() => {
@@ -2372,7 +2388,8 @@ else
         if (stillDown === false) {
           clearInterval(dragWatcher);
           dragWatcher = null;
-          if (!snapping && config.edgeDock) snapBar();
+          ui("dragging", false);
+          if (!snapping) snapBar();
           return;
         }
         // Fallback when platform has no mouseDown probe: wait for move to settle.
@@ -2381,7 +2398,8 @@ else
           if (++idleTicks >= 8) {
             clearInterval(dragWatcher);
             dragWatcher = null;
-            if (!snapping && config.edgeDock) snapBar();
+            ui("dragging", false);
+            if (!snapping) snapBar();
           }
         } else {
           idleTicks = 0;
@@ -2389,7 +2407,16 @@ else
         }
       }, 25);
     });
-    bar.setBounds(layout.place(primary().workArea, null));
+    const initialSnap = layout.snap(
+      screen,
+      layout.place(primary().workArea, null),
+    );
+    bar.setBounds({
+      x: initialSnap.x,
+      y: initialSnap.y,
+      width: initialSnap.width,
+      height: initialSnap.height,
+    });
     if (process.platform === "win32")
       stopActiveWatch = watchActiveWindow(bar, () => {
         previous = driver.active();

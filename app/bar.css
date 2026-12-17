@@ -1,10 +1,9 @@
 /* The bar and the sheet that opens below it. See design/COMPONENTS.md. */
 #bar {
   border-radius: var(--radius-sheet);
-  margin: 0 auto;
+  margin: 0;
   overflow: hidden;
-  transition: width var(--motion-move) var(--ease-out);
-  width: 240px;
+  width: 100%;
 }
 #command {
   -webkit-app-region: drag;
@@ -35,181 +34,100 @@
 #appBtn:active {
   transform: scale(0.95);
 }
-#cornerBracket {
-  display: none;
-  height: 78px;
-  inset: 0;
-  pointer-events: none;
-  position: absolute;
-  width: 78px;
-}
 .orb-dot {
-  border: 2px solid var(--color-surface-solid);
-  border-radius: 50%;
-  bottom: 0;
   display: none;
-  height: 8px;
-  position: absolute;
-  right: 0;
-  width: 8px;
 }
-/* 3 adaptive docked morphologies: Horizontal (top/bottom), Vertical (left/right), Equal-Arm L-Corner */
-#bar.docked #command > :not(#appBtn) {
+/* Typeless-inspired ultra-compact obsidian-glass docked micro-pill:
+   Top/Bottom edge -> horizontal 52x18 pill; Left/Right edge -> vertical 18x46 pill. */
+#dockPill {
+  -webkit-app-region: drag;
+  align-items: center;
+  display: none;
+  gap: 3px;
+  height: 100%;
+  justify-content: center;
+  width: 100%;
+}
+#dockPill i {
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 999px;
+  display: block;
+  flex: none;
+}
+#bar.docked {
+  background: rgba(12, 14, 19, 0.9);
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
+}
+#bar.docked #command,
+#bar.docked #sheet,
+#bar.docked #settings {
   display: none !important;
 }
-/* 1. Top / Bottom edge -> sleek horizontal capsule */
+#bar.docked #dockPill {
+  display: flex;
+}
+/* Horizontal pill (top / bottom edges: 52 x 18) */
 #bar.docked.edge-top,
 #bar.docked.edge-bottom {
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ice) 32%, transparent);
-  height: 26px;
+  height: 18px;
 }
-#bar.docked.edge-top {
-  border-radius: 0 0 13px 13px;
+#bar.docked.edge-top #dockPill,
+#bar.docked.edge-bottom #dockPill {
+  flex-direction: row;
 }
-#bar.docked.edge-bottom {
-  border-radius: 13px 13px 0 0;
+#bar.docked.edge-top #dockPill i,
+#bar.docked.edge-bottom #dockPill i {
+  width: 2px;
 }
-#bar.docked.edge-top #command,
-#bar.docked.edge-bottom #command {
-  gap: 0;
-  height: 26px;
-  justify-content: center;
-  padding: 0;
+#bar.docked.edge-top #dockPill i:nth-child(1),
+#bar.docked.edge-top #dockPill i:nth-child(5),
+#bar.docked.edge-bottom #dockPill i:nth-child(1),
+#bar.docked.edge-bottom #dockPill i:nth-child(5) {
+  height: 4px;
+  opacity: 0.72;
 }
-#bar.docked.edge-top #appBtn,
-#bar.docked.edge-bottom #appBtn {
-  border-radius: 50%;
-  height: 20px;
-  overflow: hidden;
-  width: 20px;
+#bar.docked.edge-top #dockPill i:nth-child(2),
+#bar.docked.edge-top #dockPill i:nth-child(4),
+#bar.docked.edge-bottom #dockPill i:nth-child(2),
+#bar.docked.edge-bottom #dockPill i:nth-child(4) {
+  height: 7px;
+  opacity: 0.88;
 }
-#bar.docked.edge-top #command img,
-#bar.docked.edge-bottom #command img {
-  border-radius: 50%;
-  height: 20px;
-  object-fit: cover;
-  width: 20px;
+#bar.docked.edge-top #dockPill i:nth-child(3),
+#bar.docked.edge-bottom #dockPill i:nth-child(3) {
+  height: 10px;
 }
-/* 2. Left / Right edge -> sleek vertical capsule */
+/* Vertical pill (left / right edges: 18 x 42, exact subset of 42px expanded bar) */
 #bar.docked.edge-left,
 #bar.docked.edge-right {
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ice) 32%, transparent);
-  height: 104px;
+  height: 42px;
 }
-#bar.docked.edge-left {
-  border-radius: 0 13px 13px 0;
-}
-#bar.docked.edge-right {
-  border-radius: 13px 0 0 13px;
-}
-#bar.docked.edge-left #command,
-#bar.docked.edge-right #command {
+#bar.docked.edge-left #dockPill,
+#bar.docked.edge-right #dockPill {
   flex-direction: column;
-  gap: 0;
-  height: 104px;
-  justify-content: center;
-  padding: 0;
 }
-#bar.docked.edge-left #appBtn,
-#bar.docked.edge-right #appBtn {
-  border-radius: 50%;
-  height: 20px;
-  overflow: hidden;
-  width: 20px;
+#bar.docked.edge-left #dockPill i,
+#bar.docked.edge-right #dockPill i {
+  height: 2px;
 }
-#bar.docked.edge-left #command img,
-#bar.docked.edge-right #command img {
-  border-radius: 50%;
-  height: 20px;
-  object-fit: cover;
-  width: 20px;
+#bar.docked.edge-left #dockPill i:nth-child(1),
+#bar.docked.edge-left #dockPill i:nth-child(5),
+#bar.docked.edge-right #dockPill i:nth-child(1),
+#bar.docked.edge-right #dockPill i:nth-child(5) {
+  opacity: 0.72;
+  width: 4px;
 }
-/* 3. Four screen corners -> equal-arm L-shaped corner bracket (top arm === side arm) */
-#bar.docked.corner-tl,
-#bar.docked.corner-tr,
-#bar.docked.corner-bl,
-#bar.docked.corner-br {
-  background: transparent;
-  border-radius: 0;
-  box-shadow: none;
-  height: 78px;
-  position: relative;
+#bar.docked.edge-left #dockPill i:nth-child(2),
+#bar.docked.edge-left #dockPill i:nth-child(4),
+#bar.docked.edge-right #dockPill i:nth-child(2),
+#bar.docked.edge-right #dockPill i:nth-child(4) {
+  opacity: 0.88;
+  width: 7px;
 }
-#bar.docked.corner-tl #cornerBracket,
-#bar.docked.corner-tr #cornerBracket,
-#bar.docked.corner-bl #cornerBracket,
-#bar.docked.corner-br #cornerBracket {
-  display: block;
-}
-#bar.docked.corner-tr #cornerBracket {
-  transform: scaleX(-1);
-}
-#bar.docked.corner-bl #cornerBracket {
-  transform: scaleY(-1);
-}
-#bar.docked.corner-br #cornerBracket {
-  transform: scale(-1, -1);
-}
-#bar.docked.corner-tl #command,
-#bar.docked.corner-tr #command,
-#bar.docked.corner-bl #command,
-#bar.docked.corner-br #command {
-  height: 78px;
-  padding: 0;
-  position: relative;
-}
-#bar.docked.corner-tl #appBtn,
-#bar.docked.corner-tr #appBtn,
-#bar.docked.corner-bl #appBtn,
-#bar.docked.corner-br #appBtn {
-  border-radius: 50%;
-  height: 16px;
-  overflow: hidden;
-  position: absolute;
-  width: 16px;
-}
-#bar.docked.corner-tl #appBtn {
-  left: 2px;
-  top: 2px;
-}
-#bar.docked.corner-tr #appBtn {
-  right: 2px;
-  top: 2px;
-}
-#bar.docked.corner-bl #appBtn {
-  bottom: 2px;
-  left: 2px;
-}
-#bar.docked.corner-br #appBtn {
-  bottom: 2px;
-  right: 2px;
-}
-#bar.docked.corner-tl #command img,
-#bar.docked.corner-tr #command img,
-#bar.docked.corner-bl #command img,
-#bar.docked.corner-br #command img {
-  border-radius: 50%;
-  height: 16px;
-  object-fit: cover;
-  width: 16px;
-}
-#bar.docked.listening .orb-dot {
-  animation: orbPulse 1.6s ease-in-out infinite;
-  background: var(--color-ice);
-  display: block;
-}
-@keyframes orbPulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-ice) 65%, transparent);
-    transform: scale(1);
-  }
-  50% {
-    box-shadow: 0 0 0 5px transparent;
-    transform: scale(1.14);
-  }
+#bar.docked.edge-left #dockPill i:nth-child(3),
+#bar.docked.edge-right #dockPill i:nth-child(3) {
+  width: 10px;
 }
 #command img {
   border-radius: var(--radius-small);

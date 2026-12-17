@@ -157,12 +157,6 @@ const pages = {
         prefs.shortcutKeys.join(" ") || "点击自定义",
         { warn: !prefs.shortcutKeys.length && !prefs.shortcutFixed },
       ),
-      toggles(
-        "边缘吸附（悬浮呼出）",
-        "空闲时缩成外置小图标，鼠标移上去立刻展开，任务中常驻",
-        !!prefs.edgeDock,
-        attempt((on) => set("edgeDock", on)),
-      ),
     ];
   },
   ai() {

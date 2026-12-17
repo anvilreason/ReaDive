@@ -39,35 +39,29 @@ video.muted = true;
 let size = { width: 240, height: 42 },
   shrink,
   docked = false,
+  dragging = false,
   dockPos = "edge-top",
-  dockTimer;
-const DOCK_CLASSES = [
-  "edge-top",
-  "edge-bottom",
-  "edge-left",
-  "edge-right",
-  "corner-tl",
-  "corner-tr",
-  "corner-bl",
-  "corner-br",
-];
+  dockTimer,
+  leaveTimer;
+const DOCK_CLASSES = ["edge-top", "edge-bottom", "edge-left", "edge-right"];
 function applyDockPos(pos) {
-  dockPos = pos || "edge-top";
+  dockPos = DOCK_CLASSES.includes(pos) ? pos : "edge-top";
   panel.classList.remove(...DOCK_CLASSES);
-  if (DOCK_CLASSES.includes(dockPos)) panel.classList.add(dockPos);
+  panel.classList.add(dockPos);
 }
 function canDock() {
   return (
-    !!prefs?.edgeDock &&
+    !dragging &&
     !over &&
     !busy &&
+    !voice &&
     !input.value.trim() &&
     $("settings").hidden &&
     $("sheet").hidden &&
-    ["idle", "listening"].includes(mode)
+    mode === "idle"
   );
 }
-function syncDock(immediate = false) {
+function syncDock(delayMs = 1800) {
   clearTimeout(dockTimer);
   if (!canDock()) {
     if (docked) {
@@ -78,7 +72,7 @@ function syncDock(immediate = false) {
     return;
   }
   if (docked) return;
-  if (immediate) {
+  if (delayMs === 0) {
     docked = true;
     panel.classList.add("docked");
     applyDockPos(dockPos);
@@ -91,20 +85,19 @@ function syncDock(immediate = false) {
     panel.classList.add("docked");
     applyDockPos(dockPos);
     fit();
-  }, 2600);
+  }, delayMs);
 }
 const measure = document.createElement("canvas").getContext("2d");
 function dockedDimensions() {
   if (dockPos === "edge-left" || dockPos === "edge-right")
-    return { width: 26, height: 104 };
-  if (dockPos.startsWith("corner-")) return { width: 78, height: 78 };
-  return { width: 104, height: 26 };
+    return { width: 18, height: 42 };
+  return { width: 52, height: 18 };
 }
 function wantedWidth() {
   if (docked && canDock()) return dockedDimensions().width;
   if (!$("sheet").hidden || !$("settings").hidden) return 352;
   if (mode === "idle" && (!hint || input.value))
-    return over || input.value ? 320 : 240;
+    return over || input.value ? 300 : 240;
   if (mode === "listening" && !said) return 190;
   const style = getComputedStyle(input);
   measure.font = style.font || style.fontSize + " sans-serif";
@@ -128,14 +121,9 @@ function fit() {
   panel.style.width = width + "px";
   const height = isDocked ? dockedDimensions().height : panel.offsetHeight;
   if (!height) return;
-  if (isDocked) {
-    clearTimeout(shrink);
-    resize(width, height);
-    return;
-  }
-  resize(Math.max(width, size.width), Math.max(height, size.height));
   clearTimeout(shrink);
-  shrink = setTimeout(() => resize(width, panel.offsetHeight || height), 430);
+  // Resize atomically in one step so OS window bounds never fight CSS layout.
+  resize(width, height);
 }
 new ResizeObserver(fit).observe(panel);
 // Long pages scroll inside the sheet, so the bar stays in reach.
@@ -349,6 +337,7 @@ function finish({ kind, text, notice: problem }) {
 }
 
 panel.onmouseenter = () => {
+  clearTimeout(leaveTimer);
   over = true;
   if (docked) {
     docked = false;
@@ -357,8 +346,12 @@ panel.onmouseenter = () => {
   refresh();
 };
 panel.onmouseleave = () => {
-  over = false;
-  refresh();
+  clearTimeout(leaveTimer);
+  leaveTimer = setTimeout(() => {
+    if (dragging || panel.matches(":hover")) return;
+    over = false;
+    refresh();
+  }, 140);
 };
 input.oninput = () => {
   refresh();
@@ -623,14 +616,37 @@ sky.on("ui", async (name, data) => {
         closeSheet();
         refresh();
       }
+      if (!dragging && !panel.matches(":hover")) {
+        clearTimeout(leaveTimer);
+        over = false;
+        refresh();
+      }
       break;
-    case "dockPos":
-      applyDockPos(data);
-      // Right after dropping on an edge/corner while edgeDock is ON, morph quickly
-      // once the pointer leaves so horizontal / vertical / L-corner shape is immediately clear.
+    case "dragging":
+      dragging = !!data;
+      if (dragging) {
+        clearTimeout(dockTimer);
+        clearTimeout(leaveTimer);
+        if (docked) {
+          docked = false;
+          panel.classList.remove("docked");
+          fit();
+        }
+      }
+      break;
+    case "dockPos": {
+      const nextDock = typeof data === "string" ? data : data?.dock;
+      const pointerInside =
+        typeof data === "object" && data !== null ? data.pointerInside : undefined;
+      applyDockPos(nextDock);
+      if (pointerInside === false) {
+        clearTimeout(leaveTimer);
+        over = false;
+      }
       if (docked) fit();
-      else syncDock();
+      else syncDock(pointerInside === false ? 900 : 1800);
       break;
+    }
     case "focus":
       if ($("settings").hidden) input.focus();
       break;

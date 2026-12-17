@@ -57,39 +57,56 @@ test("deliberate pointer movement ignores small trackpad jitter and triggers on 
   assert.equal(movedDeliberately({ x: 100, y: 100 }, { x: 125, y: 100 }), true);
 });
 
-test("edge/corner magnetic snap pins to 4 edges across main screen and folds only in small corner pockets", () => {
-  const { snapToEdgeOrCorner } = require("../app/bar-bounds");
+test("always-on 4-edge magnetic snap pins strictly to top/bottom/left/right edges with zero corner brackets and stable hover expansion", () => {
+  const { snapToEdge, BarBounds, EDGE_INSET } = require("../app/bar-bounds");
   const area = { x: 0, y: 25, width: 1440, height: 875 };
 
-  // Center-left snaps to left edge (never stays stranded in the middle)
-  const left = snapToEdgeOrCorner(area, { x: 260, y: 400, width: 240, height: 42 });
+  // Center-left snaps to left edge
+  const left = snapToEdge(area, { x: 260, y: 400, width: 240, height: 42 });
   assert.equal(left.dock, "edge-left");
-  assert.equal(left.x, 0);
+  assert.equal(left.x, EDGE_INSET);
 
   // Center-right snaps to right edge
-  const right = snapToEdgeOrCorner(area, { x: 1100, y: 450, width: 240, height: 42 });
+  const right = snapToEdge(area, { x: 1100, y: 450, width: 240, height: 42 });
   assert.equal(right.dock, "edge-right");
-  assert.equal(right.x, 1440 - 240);
+  assert.equal(right.x, 1440 - 240 - EDGE_INSET);
 
-  // Near top edge (outside small corner pocket) snaps to top edge
-  const top = snapToEdgeOrCorner(area, { x: 400, y: 120, width: 240, height: 42 });
+  // Near top edge snaps to top edge
+  const top = snapToEdge(area, { x: 400, y: 120, width: 240, height: 42 });
   assert.equal(top.dock, "edge-top");
+  assert.equal(top.y, area.y + EDGE_INSET);
 
   // Near bottom edge snaps to bottom edge
-  const bottom = snapToEdgeOrCorner(area, { x: 500, y: 780, width: 240, height: 42 });
+  const bottom = snapToEdge(area, { x: 500, y: 780, width: 240, height: 42 });
   assert.equal(bottom.dock, "edge-bottom");
+  assert.equal(bottom.y, area.y + area.height - 42 - EDGE_INSET);
 
-  // Wide 240x42 bar dragged into top-right corner pocket folds into corner-tr
-  const trWide = snapToEdgeOrCorner(area, { x: 1185, y: 30, width: 240, height: 42 });
-  assert.equal(trWide.dock, "corner-tr");
+  // Dragging into any corner MUST snap to an edge (never corner-*)
+  for (const rect of [
+    { x: 1190, y: 30, width: 240, height: 42 },
+    { x: 5, y: 30, width: 240, height: 42 },
+    { x: 1190, y: 840, width: 240, height: 42 },
+    { x: 5, y: 840, width: 240, height: 42 },
+  ]) {
+    const res = snapToEdge(area, rect);
+    assert.ok(
+      ["edge-top", "edge-bottom", "edge-left", "edge-right"].includes(res.dock),
+      `expected pure edge dock, got ${res.dock}`,
+    );
+  }
 
-  // Inside small top-left corner pocket folds into corner-tl
-  const tl = snapToEdgeOrCorner(area, { x: 10, y: 30, width: 78, height: 78 });
-  assert.equal(tl.dock, "corner-tl");
-
-  // Inside small bottom-right corner pocket folds into corner-br
-  const br = snapToEdgeOrCorner(area, { x: 1355, y: 815, width: 78, height: 78 });
-  assert.equal(br.dock, "corner-br");
+  // Anti-flicker invariant: expanding a right-edge vertical pill (18x42) to 300x42
+  // keeps its right edge glued to rightX - EDGE_INSET and is a 100% geometric subset!
+  const bounds = new BarBounds();
+  const mockScreen = { getDisplayMatching: () => ({ bounds: area, workArea: area }) };
+  const snappedRight = bounds.snap(mockScreen, { x: 1180, y: 400, width: 240, height: 42 });
+  assert.equal(snappedRight.dock, "edge-right");
+  const dockedPill = bounds.fit(mockScreen, snappedRight, { width: 18, height: 42 });
+  assert.equal(dockedPill.x + dockedPill.width, area.x + area.width - EDGE_INSET);
+  const expanded = bounds.fit(mockScreen, dockedPill, { width: 300, height: 42 });
+  assert.equal(expanded.x + expanded.width, area.x + area.width - EDGE_INSET);
+  assert.equal(expanded.y, dockedPill.y);
+  assert.equal(expanded.height, dockedPill.height);
 });
 
 test("speech front-end detects normal/soft voice and normalizes quiet PCM16 clips", () => {
