@@ -430,9 +430,17 @@ const pages = {
           ),
         ),
       ];
+    const box = caps(prefs.shortcutKeys);
+    box.style.cursor = "pointer";
+    box.title = "点击重新录入快捷键";
+    box.onclick = () => recordShortcut();
     return [
-      caps(prefs.shortcutKeys),
-      tip(tr("Opens and hides ReaDive from any app.")),
+      box,
+      tip(
+        prefs.platform === "darwin"
+          ? "在任意应用中呼出或隐藏 ReaDive。推荐设为右侧「右 ⌥ Option」或「右 ⌘ Command」单键，平时闲置且不与左手快捷键冲突。"
+          : tr("Opens and hides ReaDive from any app."),
+      ),
       two(btn("sec", tr("Change"), () => recordShortcut())),
     ];
   },
@@ -569,11 +577,58 @@ const titles = {
   updates: ["Updates", "more"],
 };
 
+const MOD_CODE_MAP = {
+  MetaLeft: "LeftCommand",
+  MetaRight: "RightCommand",
+  ControlLeft: "LeftControl",
+  ControlRight: "RightControl",
+  AltLeft: "LeftOption",
+  AltRight: "RightOption",
+  ShiftLeft: "LeftShift",
+  ShiftRight: "RightShift",
+};
+const SIDED_ORDER = [
+  "LeftCommand",
+  "RightCommand",
+  "LeftControl",
+  "RightControl",
+  "LeftOption",
+  "RightOption",
+  "LeftShift",
+  "RightShift",
+];
+const SIDED_LABELS = {
+  LeftCommand: { solo: "左 ⌘ Command", short: "左 ⌘" },
+  RightCommand: { solo: "右 ⌘ Command", short: "右 ⌘" },
+  LeftControl: { solo: "左 ⌃ Control", short: "左 ⌃" },
+  RightControl: { solo: "右 ⌃ Control", short: "右 ⌃" },
+  LeftOption: { solo: "左 ⌥ Option", short: "左 ⌥" },
+  RightOption: { solo: "右 ⌥ Option", short: "右 ⌥" },
+  LeftShift: { solo: "左 ⇧ Shift", short: "左 ⇧" },
+  RightShift: { solo: "右 ⇧ Shift", short: "右 ⇧" },
+};
+function formatShortcutLabels(value) {
+  if (!value) return [];
+  const parts = value.split("+");
+  if (parts.every((p) => SIDED_LABELS[p])) {
+    if (parts.length === 1) return [SIDED_LABELS[parts[0]].solo];
+    return parts.map((p) => SIDED_LABELS[p].short);
+  }
+  const mac = prefs.platform === "darwin";
+  const names = mac
+    ? { Command: "⌘", Control: "⌃", Alt: "⌥", Shift: "⇧" }
+    : { Control: "Ctrl" };
+  return parts.map((k) => names[k] || k);
+}
+
 let recording = false;
+let recState = null;
 function stopRecording() {
   if (!recording) return;
   recording = false;
+  recState = null;
   window.removeEventListener("keydown", onShortcutKey, true);
+  window.removeEventListener("keyup", onShortcutKeyUp, true);
 }
 // Electron's names for the keys. The physical key counts, so the shortcut
 // stays the same on every keyboard layout.
@@ -581,7 +636,7 @@ function keyOf({ code }) {
   if (code === "Space") return "Space";
   if (/^Key[A-Z]$/.test(code)) return code.slice(3);
   if (/^Digit\d$/.test(code)) return code.slice(5);
-  if (/^F\d{1,2}$/.test(code)) return code;
+  if (/^F(?:[1-9]|1\d|2[0-4])$/.test(code)) return code;
   return {
     ArrowUp: "Up",
     ArrowDown: "Down",
@@ -591,49 +646,140 @@ function keyOf({ code }) {
     Tab: "Tab",
   }[code];
 }
-async function onShortcutKey(event) {
+function setPendingShortcut(value, customNote) {
+  if (!recState) return;
+  recState.pending = value;
+  const shown = formatShortcutLabels(value);
+  recState.box.replaceChildren(...shown.map((k) => h("b", null, k)));
+  recState.statusTip.className = "tip ok";
+  recState.statusTip.textContent =
+    customNote ||
+    `已录入「${shown.join(" + ")}」，点击下方「确定」生效（也可继续按键重录）。`;
+  recState.confirmBtn.disabled = false;
+  refresh();
+}
+function showRecorderWarn(message) {
+  if (!recState) return;
+  recState.statusTip.className = "tip warn";
+  recState.statusTip.textContent = message;
+  refresh();
+}
+function onShortcutKey(event) {
+  if (!recState) return;
   event.preventDefault();
   event.stopPropagation();
   if (event.code === "Escape") return cancelRecording();
+  if (event.repeat) return;
+
+  const mac = prefs.platform === "darwin";
+  const sidedMod = MOD_CODE_MAP[event.code];
+  if (sidedMod) {
+    if (recState.heldMods.size === 0) {
+      recState.peakMods.clear();
+      recState.hadKey = false;
+    }
+    recState.heldMods.add(sidedMod);
+    recState.peakMods.add(sidedMod);
+    if (mac) {
+      const ordered = SIDED_ORDER.filter((m) => recState.peakMods.has(m));
+      const value = ordered.join("+");
+      const hasRight = ordered.some((m) => m.startsWith("Right"));
+      const note = hasRight
+        ? `已录入「${formatShortcutLabels(value).join(" + ")}」（仅响应右侧按键，与左侧完全区分），点「确定」生效。`
+        : `已录入「${formatShortcutLabels(value).join(" + ")}」（仅响应左侧按键），点「确定」生效。`;
+      setPendingShortcut(value, note);
+    } else {
+      const heldNames = [
+        event.ctrlKey && "Ctrl",
+        event.altKey && "Alt",
+        event.shiftKey && "Shift",
+      ].filter(Boolean);
+      if (heldNames.length) {
+        recState.box.replaceChildren(...heldNames.map((k) => h("b", null, k)));
+      }
+    }
+    return;
+  }
+
+  recState.hadKey = true;
   const key = keyOf(event);
-  if (!key || event.repeat) return;
+  if (!key) return;
   const held = [
-    event.metaKey && (prefs.platform === "darwin" ? "Command" : "Super"),
+    event.metaKey && (mac ? "Command" : "Super"),
     event.ctrlKey && "Control",
     event.altKey && "Alt",
     event.shiftKey && "Shift",
   ].filter(Boolean);
-  stopRecording();
+
+  if (!held.length && /^F(?:[1-9]|1\d|2[0-4])$/.test(key)) {
+    return setPendingShortcut(key);
+  }
+  if (!held.length) {
+    return showRecorderWarn(
+      mac
+        ? "单个普通按键会与日常打字冲突。建议单按右侧「右 ⌥ Option」或「右 ⌘ Command」、F1-F12，或任意双键组合。"
+        : "单个普通按键会与日常打字冲突。建议单按 F1-F12，或使用 Ctrl / Alt 搭配另一个键。",
+    );
+  }
+  if (held.every((k) => k === "Shift") && !key.startsWith("F")) {
+    return showRecorderWarn(
+      "Shift 搭配普通字母会影响打字，请搭配 Control / Option / Command，或改用单按右侧修饰键。",
+    );
+  }
+  if (
+    held.includes(mac ? "Super" : "Command") ||
+    (prefs.platform === "win32" && held.includes("Super"))
+  ) {
+    return showRecorderWarn("系统保留了该修饰键，请换一个组合或单按 F1-F12。");
+  }
+  setPendingShortcut([...held, key].join("+"));
+}
+function onShortcutKeyUp(event) {
+  if (!recState) return;
+  const sidedMod = MOD_CODE_MAP[event.code];
+  if (!sidedMod) return;
+  recState.heldMods.delete(sidedMod);
+  if (
+    recState.heldMods.size === 0 &&
+    !recState.hadKey &&
+    recState.peakMods.size > 0 &&
+    prefs.platform === "darwin"
+  ) {
+    const ordered = SIDED_ORDER.filter((m) => recState.peakMods.has(m));
+    const value = ordered.join("+");
+    const hasRight = ordered.some((m) => m.startsWith("Right"));
+    const note = hasRight
+      ? `已录入「${formatShortcutLabels(value).join(" + ")}」（仅响应右侧按键，与左侧完全区分），点「确定」生效。`
+      : `已录入「${formatShortcutLabels(value).join(" + ")}」（仅响应左侧按键），点「确定」生效。`;
+    setPendingShortcut(value, note);
+  }
+}
+async function confirmRecording() {
+  if (!recState?.pending) return;
+  const value = recState.pending;
+  recState.confirmBtn.disabled = true;
   const result = await sky
-    .invoke("shortcut", "change", [...held, key].join("+"))
+    .invoke("shortcut", "change", value)
     .catch(() => ({ error: "unsuitable" }));
-  if (!result?.error) return go("shortcut");
+  if (!result?.error) {
+    stopRecording();
+    return go("shortcut");
+  }
+  // Keep old shortcut paused while user picks another key.
+  await sky.invoke("shortcut", "record").catch(() => {});
   const owner =
     result.owner === "input"
       ? tr("switching keyboards")
       : result.owner === "system" || !result.owner
         ? ""
         : result.owner;
-  draw1(
-    "Shortcut",
-    "shortcut",
-    result.keys?.length ? caps(result.keys) : caps([]),
-    tip(
-      result.error === "unsuitable"
-        ? tr("Hold Control, Option or Command and press another key with it.")
-        : owner
-          ? tr("{app} already uses this one. Pick another.", { app: owner })
-          : tr("Another app already uses this one. Pick another."),
-      "warn",
-    ),
-    two(
-      btn(
-        "sec",
-        tr("Keep {keys}", { keys: prefs.shortcutKeys.join(" ") }),
-        () => go("shortcut"),
-      ),
-      btn("pri", tr("Try again"), () => recordShortcut()),
-    ),
+  recState.pending = null;
+  showRecorderWarn(
+    result.error === "unsuitable"
+      ? "该按键组合不可用，请单按右侧修饰键、F1-F12 或其他组合键重试。"
+      : owner
+        ? tr("{app} already uses this one. Pick another.", { app: owner })
+        : tr("Another app already uses this one. Pick another."),
   );
 }
 function cancelRecording() {
@@ -644,22 +790,71 @@ function cancelRecording() {
 async function recordShortcut() {
   await sky.invoke("shortcut", "record");
   recording = true;
+  const mac = prefs.platform === "darwin";
   const box = caps([], "rec");
-  box.append(tr("Press the keys you want"));
+  box.append("按下你想用的按键（支持单键或组合键）");
+  const statusTip = tip(
+    mac
+      ? "推荐用法：Mac 键盘右侧的「右 Option ⌥」或「右 Command ⌘」平时很少用到，单按即可一键呼出且不影响左手快捷键；也支持单按 F1-F12 或任意双键组合。"
+      : "推荐用法：可使用 Ctrl / Alt 搭配字母或空格，也支持单按 F1-F12 功能键。按完点「确定」即可生效。",
+  );
+  const confirmBtn = btn("pri", "确定", () => confirmRecording());
+  confirmBtn.disabled = true;
+
+  const quickPresets = mac
+    ? [
+        ["右 ⌥ Option（推荐）", "RightOption"],
+        ["右 ⌘ Command", "RightCommand"],
+        ["⌥ Space", "Alt+Space"],
+      ]
+    : [
+        ["Ctrl + Space", "Control+Space"],
+        ["Alt + Space", "Alt+Space"],
+        ["F8", "F8"],
+      ];
+  const quickRow = h(
+    ".chips",
+    null,
+    ...quickPresets.map(([label, value]) =>
+      h(
+        "button",
+        {
+          type: "button",
+          onclick: () => {
+            const hasRight = value.startsWith("Right");
+            setPendingShortcut(
+              value,
+              hasRight
+                ? `已选择「${formatShortcutLabels(value).join(" + ")}」（仅响应右侧按键，与左侧完全区分），点「确定」生效。`
+                : `已选择「${formatShortcutLabels(value).join(" + ")}」，点「确定」生效。`,
+            );
+          },
+        },
+        label,
+      ),
+    ),
+  );
+
+  recState = {
+    pending: null,
+    heldMods: new Set(),
+    peakMods: new Set(),
+    hadKey: false,
+    box,
+    statusTip,
+    confirmBtn,
+  };
   draw1(
     "Shortcut",
     "shortcut",
     box,
-    tip(
-      tr(
-        prefs.platform === "darwin"
-          ? "Use Control, Option or Command with another key."
-          : "Use Ctrl or Alt with another key.",
-      ),
-    ),
-    two(btn("sec", tr("Cancel"), cancelRecording)),
+    quickRow,
+    statusTip,
+    two(btn("sec", tr("Cancel"), cancelRecording), confirmBtn),
   );
+  refresh();
   window.addEventListener("keydown", onShortcutKey, true);
+  window.addEventListener("keyup", onShortcutKeyUp, true);
 }
 
 // Draw a page under its title. The main page keeps the bar on top instead.
@@ -686,6 +881,7 @@ function draw1(title, back, ...nodes) {
 }
 const positions = new Map();
 function go(next) {
+  if (recording) sky.invoke("shortcut", "cancel");
   stopRecording();
   const settings = $("settings");
   const from = page;

@@ -281,3 +281,153 @@ test("ReaDive MCP Server handles protocol, screenshot, safety guard, and stdio",
   const reply = JSON.parse(chunks.join("").trim());
   assert.deepEqual(reply, { jsonrpc: "2.0", id: 9, result: {} });
 });
+
+test("hotkey supports solo F-keys and macOS left/right sided modifiers", async () => {
+  const {
+    Hotkey,
+    parse,
+    labels,
+    createMacModifierWatcher,
+    MAC_SIDED_MODIFIERS,
+  } = require("../app/hotkey");
+
+  // 1. Parse & labels distinguish left vs right modifiers on macOS
+  assert.deepEqual(parse("RightOption", "darwin"), {
+    keys: [],
+    key: null,
+    nativeMods: ["RightOption"],
+  });
+  assert.deepEqual(labels("RightOption", "darwin"), ["右 ⌥ Option"]);
+  assert.deepEqual(labels("LeftOption", "darwin"), ["左 ⌥ Option"]);
+  assert.deepEqual(labels("RightCommand", "darwin"), ["右 ⌘ Command"]);
+  assert.deepEqual(labels("RightCommand+RightOption", "darwin"), [
+    "右 ⌘",
+    "右 ⌥",
+  ]);
+  // Standalone function keys work cross-platform
+  assert.deepEqual(parse("F8", "darwin"), { keys: [], key: "F8" });
+  assert.deepEqual(parse("F8", "win32"), { keys: [], key: "F8" });
+  assert.deepEqual(labels("F8", "darwin"), ["F8"]);
+  // macOS sided modifiers are rejected on Windows, and ambiguous solo "Control" stays rejected
+  assert.equal(parse("RightOption", "win32"), null);
+  assert.equal(parse("Control", "darwin"), null);
+  assert.equal(parse("Space", "darwin"), null);
+
+  // 2. Native macOS watcher: solo RightOption triggers, LeftOption does NOT
+  const down = new Set();
+  let t = 1000;
+  let sinceOther = 10;
+  let triggers = 0;
+  const api = {
+    isDown: (code) => down.has(code),
+    secondsSinceOtherInput: () => sinceOther,
+  };
+  const watcher = createMacModifierWatcher(["RightOption"], () => triggers++, {
+    api,
+    now: () => t,
+    autoStart: false,
+  });
+
+  // Tap RightOption (code 61) cleanly for 120ms -> fires once
+  down.add(MAC_SIDED_MODIFIERS.RightOption.code);
+  watcher.poll();
+  t += 120;
+  down.delete(MAC_SIDED_MODIFIERS.RightOption.code);
+  watcher.poll();
+  assert.equal(triggers, 1);
+
+  // Tap LeftOption (code 58) -> must NOT trigger RightOption watcher
+  t += 200;
+  down.add(MAC_SIDED_MODIFIERS.LeftOption.code);
+  watcher.poll();
+  t += 100;
+  down.delete(MAC_SIDED_MODIFIERS.LeftOption.code);
+  watcher.poll();
+  assert.equal(triggers, 1);
+
+  // Hold RightOption + press another key (sinceOther drops below elapsed) -> must NOT trigger
+  t += 200;
+  down.add(MAC_SIDED_MODIFIERS.RightOption.code);
+  watcher.poll();
+  t += 80;
+  sinceOther = 0.01;
+  watcher.poll();
+  t += 40;
+  down.delete(MAC_SIDED_MODIFIERS.RightOption.code);
+  watcher.poll();
+  assert.equal(triggers, 1);
+
+  // Hold RightOption longer than 750ms -> must NOT trigger
+  sinceOther = 10;
+  t += 200;
+  down.add(MAC_SIDED_MODIFIERS.RightOption.code);
+  watcher.poll();
+  t += 900;
+  down.delete(MAC_SIDED_MODIFIERS.RightOption.code);
+  watcher.poll();
+  assert.equal(triggers, 1);
+
+  // 3. Dual-sided chord RightCommand+RightOption
+  let chordTriggers = 0;
+  const chordWatcher = createMacModifierWatcher(
+    ["RightCommand", "RightOption"],
+    () => chordTriggers++,
+    { api, now: () => t, autoStart: false },
+  );
+  // Pressing only RightOption does not trigger
+  t += 200;
+  down.add(MAC_SIDED_MODIFIERS.RightOption.code);
+  chordWatcher.poll();
+  t += 80;
+  down.delete(MAC_SIDED_MODIFIERS.RightOption.code);
+  chordWatcher.poll();
+  assert.equal(chordTriggers, 0);
+  // Pressing both RightCommand + RightOption and releasing triggers once
+  t += 200;
+  down.add(MAC_SIDED_MODIFIERS.RightCommand.code);
+  chordWatcher.poll();
+  t += 40;
+  down.add(MAC_SIDED_MODIFIERS.RightOption.code);
+  chordWatcher.poll();
+  t += 60;
+  down.delete(MAC_SIDED_MODIFIERS.RightOption.code);
+  chordWatcher.poll();
+  t += 30;
+  down.delete(MAC_SIDED_MODIFIERS.RightCommand.code);
+  chordWatcher.poll();
+  assert.equal(chordTriggers, 1);
+
+  // 4. Hotkey switches cleanly between globalShortcut and macOS native watcher
+  const held = new Map();
+  let stoppedWatchers = 0;
+  const gs = {
+    register: (k, fn) => !held.has(k) && !!held.set(k, fn),
+    unregister: (k) => held.delete(k),
+    isRegistered: (k) => held.has(k),
+  };
+  const hotkey = new Hotkey(gs, () => {}, {
+    platform: "darwin",
+    run: async () => ({ stdout: JSON.stringify({ AppleSymbolicHotKeys: {} }) }),
+    createWatcher: (mods, cb) => ({
+      mods,
+      cb,
+      stop: () => stoppedWatchers++,
+    }),
+  });
+  assert.equal(await hotkey.start(), "Control+Space");
+  assert.ok(held.has("Control+Space"));
+  assert.deepEqual(await hotkey.change("RightOption"), {
+    value: "RightOption",
+  });
+  assert.equal(held.size, 0);
+  assert.ok(hotkey.nativeWatcher);
+  hotkey.pause();
+  assert.equal(stoppedWatchers, 1);
+  assert.equal(hotkey.nativeWatcher, null);
+  hotkey.resume();
+  assert.ok(hotkey.nativeWatcher);
+  assert.deepEqual(await hotkey.change("F8"), { value: "F8" });
+  assert.equal(stoppedWatchers, 2);
+  assert.ok(held.has("F8"));
+  hotkey.stop();
+});

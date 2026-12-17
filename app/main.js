@@ -2267,5 +2267,6 @@ else
   });
 app.on("will-quit", () => {
   cleanup();
+  hotkey?.stop();
   globalShortcut.unregisterAll();
 });
