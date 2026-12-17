@@ -7,17 +7,23 @@ const { promisify } = require("node:util");
 const modifiers = ["Command", "Control", "Alt", "Shift", "Super"];
 const named = ["Space", "Enter", "Tab", "Up", "Down", "Left", "Right"];
 
+// macOS hardware device-dependent modifier masks (IOKit/hidsystem/IOLLEvent.h).
+// CGEventSourceKeyState collapses right modifiers onto left keycodes on macOS,
+// whereas CGEventSourceFlagsState(1) exposes exact left vs right hardware bits.
 const MAC_SIDED_MODIFIERS = {
-  LeftCommand: { code: 55, solo: "左 ⌘ Command", short: "左 ⌘" },
-  RightCommand: { code: 54, solo: "右 ⌘ Command", short: "右 ⌘" },
-  LeftControl: { code: 59, solo: "左 ⌃ Control", short: "左 ⌃" },
-  RightControl: { code: 62, solo: "右 ⌃ Control", short: "右 ⌃" },
-  LeftOption: { code: 58, solo: "左 ⌥ Option", short: "左 ⌥" },
-  RightOption: { code: 61, solo: "右 ⌥ Option", short: "右 ⌥" },
-  LeftShift: { code: 56, solo: "左 ⇧ Shift", short: "左 ⇧" },
-  RightShift: { code: 60, solo: "右 ⇧ Shift", short: "右 ⇧" },
+  LeftCommand: { mask: 0x0008, code: 55, solo: "左 ⌘ Command", short: "左 ⌘" },
+  RightCommand: { mask: 0x0010, code: 54, solo: "右 ⌘ Command", short: "右 ⌘" },
+  LeftControl: { mask: 0x0001, code: 59, solo: "左 ⌃ Control", short: "左 ⌃" },
+  RightControl: { mask: 0x2000, code: 62, solo: "右 ⌃ Control", short: "右 ⌃" },
+  LeftOption: { mask: 0x0020, code: 58, solo: "左 ⌥ Option", short: "左 ⌥" },
+  RightOption: { mask: 0x0040, code: 61, solo: "右 ⌥ Option", short: "右 ⌥" },
+  LeftShift: { mask: 0x0002, code: 56, solo: "左 ⇧ Shift", short: "左 ⇧" },
+  RightShift: { mask: 0x0004, code: 60, solo: "右 ⇧ Shift", short: "右 ⇧" },
 };
-const ALL_MAC_MOD_CODES = Object.values(MAC_SIDED_MODIFIERS).map((m) => m.code);
+const ALL_MAC_SIDED_MASK = Object.values(MAC_SIDED_MODIFIERS).reduce(
+  (sum, m) => sum | m.mask,
+  0,
+);
 const FUNCTION_KEY = /^F(?:[1-9]|1\d|2[0-4])$/;
 
 function parse(value, platform = process.platform) {
@@ -84,17 +90,17 @@ function loadMacInputApi() {
     const lib = koffi.load(
       "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices",
     );
-    const keyState = lib.func("bool CGEventSourceKeyState(int stateID, uint16 key)");
+    const flagsState = lib.func("uint64 CGEventSourceFlagsState(int stateID)");
     const sinceEvent = lib.func(
       "double CGEventSourceSecondsSinceLastEventType(int stateID, uint32 eventType)",
     );
     macInputApi = {
-      isDown: (code) => !!keyState(0, code),
+      modifierFlags: () => Number(BigInt(flagsState(1)) & 0xffffn),
       secondsSinceOtherInput: () =>
         Math.min(
-          sinceEvent(0, 10), // kCGEventKeyDown
-          sinceEvent(0, 1), // kCGEventLeftMouseDown
-          sinceEvent(0, 3), // kCGEventRightMouseDown
+          sinceEvent(1, 10), // kCGEventKeyDown
+          sinceEvent(1, 1), // kCGEventLeftMouseDown
+          sinceEvent(1, 3), // kCGEventRightMouseDown
         ),
     };
   } catch {
@@ -104,7 +110,7 @@ function loadMacInputApi() {
 }
 
 /**
- * Watches macOS physical left/right modifier keycodes via CGEventSourceKeyState
+ * Watches macOS physical left/right modifier hardware bits via CGEventSourceFlagsState
  * and fires `onTrigger` only on a clean tap-and-release of the exact target
  * modifier(s) without any other modifier, regular key, or mouse click pressed.
  */
@@ -120,10 +126,12 @@ function createMacModifierWatcher(
   } = {},
 ) {
   if (!api) return null;
-  const targetCodes = nativeMods.map((m) => MAC_SIDED_MODIFIERS[m]?.code).filter(Number.isInteger);
-  if (!targetCodes.length) return null;
-  const targetSet = new Set(targetCodes);
-  const otherModCodes = ALL_MAC_MOD_CODES.filter((c) => !targetSet.has(c));
+  const targetMask = nativeMods.reduce(
+    (sum, m) => sum | (MAC_SIDED_MODIFIERS[m]?.mask || 0),
+    0,
+  );
+  if (!targetMask) return null;
+  const otherMask = ALL_MAC_SIDED_MASK & ~targetMask;
 
   let tracking = false;
   let armed = false;
@@ -131,14 +139,12 @@ function createMacModifierWatcher(
   let startedAt = 0;
 
   function poll() {
-    const downCount = targetCodes.reduce(
-      (count, code) => count + (api.isDown(code) ? 1 : 0),
-      0,
-    );
-    const otherModDown = otherModCodes.some((code) => api.isDown(code));
+    const active = api.modifierFlags() & ALL_MAC_SIDED_MASK;
+    const downTargetBits = active & targetMask;
+    const otherModDown = (active & otherMask) !== 0;
 
     if (!tracking) {
-      if (downCount > 0) {
+      if (downTargetBits !== 0) {
         tracking = true;
         startedAt = now();
         if (otherModDown) {
@@ -146,7 +152,7 @@ function createMacModifierWatcher(
           armed = false;
         } else {
           contaminated = false;
-          armed = downCount === targetCodes.length;
+          armed = downTargetBits === targetMask;
         }
       }
       return false;
@@ -164,11 +170,11 @@ function createMacModifierWatcher(
       }
     }
 
-    if (!contaminated && downCount === targetCodes.length) {
+    if (!contaminated && downTargetBits === targetMask) {
       armed = true;
     }
 
-    if (downCount === 0) {
+    if (downTargetBits === 0) {
       const shouldFire = armed && !contaminated && elapsedMs <= maxHoldMs;
       tracking = false;
       armed = false;

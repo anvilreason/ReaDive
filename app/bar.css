@@ -7,15 +7,36 @@
   width: 240px;
 }
 #command {
+  -webkit-app-region: drag;
   align-items: center;
   display: flex;
   gap: 9px;
   height: 42px;
   padding: 0 6px 0 7px;
 }
-#command img {
-  -webkit-app-region: drag;
+#command button,
+#command input {
+  -webkit-app-region: no-drag;
+}
+#appBtn {
   border-radius: var(--radius-small);
+  display: grid;
+  flex: none;
+  height: 28px;
+  padding: 0;
+  place-items: center;
+  transition: transform var(--motion-quick) var(--ease-out);
+  width: 28px;
+}
+#appBtn:hover {
+  transform: scale(1.06);
+}
+#appBtn:active {
+  transform: scale(0.95);
+}
+#command img {
+  border-radius: var(--radius-small);
+  display: block;
   flex: none;
   height: 28px;
   width: 28px;

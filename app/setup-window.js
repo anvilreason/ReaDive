@@ -12,6 +12,7 @@ const { Speech } = require("./speech");
 const mac = process.platform === "darwin";
 const size = { width: 720, height: 596 };
 const steps = [
+  "home",
   "welcome",
   "mic",
   "voice",

@@ -342,12 +342,12 @@ test("hotkey supports solo F-keys and macOS left/right sided modifiers", async (
   assert.equal(parse("Space", "darwin"), null);
 
   // 2. Native macOS watcher: solo RightOption triggers, LeftOption does NOT
-  const down = new Set();
+  let flags = 0;
   let t = 1000;
   let sinceOther = 10;
   let triggers = 0;
   const api = {
-    isDown: (code) => down.has(code),
+    modifierFlags: () => flags,
     secondsSinceOtherInput: () => sinceOther,
   };
   const watcher = createMacModifierWatcher(["RightOption"], () => triggers++, {
@@ -356,42 +356,42 @@ test("hotkey supports solo F-keys and macOS left/right sided modifiers", async (
     autoStart: false,
   });
 
-  // Tap RightOption (code 61) cleanly for 120ms -> fires once
-  down.add(MAC_SIDED_MODIFIERS.RightOption.code);
+  // Tap RightOption (mask 0x0040) cleanly for 120ms -> fires once
+  flags = MAC_SIDED_MODIFIERS.RightOption.mask;
   watcher.poll();
   t += 120;
-  down.delete(MAC_SIDED_MODIFIERS.RightOption.code);
+  flags = 0;
   watcher.poll();
   assert.equal(triggers, 1);
 
-  // Tap LeftOption (code 58) -> must NOT trigger RightOption watcher
+  // Tap LeftOption (mask 0x0020) -> must NOT trigger RightOption watcher
   t += 200;
-  down.add(MAC_SIDED_MODIFIERS.LeftOption.code);
+  flags = MAC_SIDED_MODIFIERS.LeftOption.mask;
   watcher.poll();
   t += 100;
-  down.delete(MAC_SIDED_MODIFIERS.LeftOption.code);
+  flags = 0;
   watcher.poll();
   assert.equal(triggers, 1);
 
   // Hold RightOption + press another key (sinceOther drops below elapsed) -> must NOT trigger
   t += 200;
-  down.add(MAC_SIDED_MODIFIERS.RightOption.code);
+  flags = MAC_SIDED_MODIFIERS.RightOption.mask;
   watcher.poll();
   t += 80;
   sinceOther = 0.01;
   watcher.poll();
   t += 40;
-  down.delete(MAC_SIDED_MODIFIERS.RightOption.code);
+  flags = 0;
   watcher.poll();
   assert.equal(triggers, 1);
 
   // Hold RightOption longer than 750ms -> must NOT trigger
   sinceOther = 10;
   t += 200;
-  down.add(MAC_SIDED_MODIFIERS.RightOption.code);
+  flags = MAC_SIDED_MODIFIERS.RightOption.mask;
   watcher.poll();
   t += 900;
-  down.delete(MAC_SIDED_MODIFIERS.RightOption.code);
+  flags = 0;
   watcher.poll();
   assert.equal(triggers, 1);
 
@@ -404,24 +404,26 @@ test("hotkey supports solo F-keys and macOS left/right sided modifiers", async (
   );
   // Pressing only RightOption does not trigger
   t += 200;
-  down.add(MAC_SIDED_MODIFIERS.RightOption.code);
+  flags = MAC_SIDED_MODIFIERS.RightOption.mask;
   chordWatcher.poll();
   t += 80;
-  down.delete(MAC_SIDED_MODIFIERS.RightOption.code);
+  flags = 0;
   chordWatcher.poll();
   assert.equal(chordTriggers, 0);
   // Pressing both RightCommand + RightOption and releasing triggers once
   t += 200;
-  down.add(MAC_SIDED_MODIFIERS.RightCommand.code);
+  flags = MAC_SIDED_MODIFIERS.RightCommand.mask;
   chordWatcher.poll();
   t += 40;
-  down.add(MAC_SIDED_MODIFIERS.RightOption.code);
+  flags =
+    MAC_SIDED_MODIFIERS.RightCommand.mask |
+    MAC_SIDED_MODIFIERS.RightOption.mask;
   chordWatcher.poll();
   t += 60;
-  down.delete(MAC_SIDED_MODIFIERS.RightOption.code);
+  flags = MAC_SIDED_MODIFIERS.RightCommand.mask;
   chordWatcher.poll();
   t += 30;
-  down.delete(MAC_SIDED_MODIFIERS.RightCommand.code);
+  flags = 0;
   chordWatcher.poll();
   assert.equal(chordTriggers, 1);
 

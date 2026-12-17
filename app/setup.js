@@ -30,6 +30,7 @@ const here = () =>
         : "this computer",
   );
 const heights = {
+  home: 0.72,
   welcome: 0,
   mic: 0.12,
   voice: 0.12,
@@ -65,7 +66,8 @@ const at = (name) => path().indexOf(place[name] || name);
 
 function rail() {
   const last = path().length - 1;
-  const now = at(step) / last;
+  const idx = at(step);
+  const now = idx >= 0 ? idx / last : heights[step] ?? 0;
   const ticks = [];
   for (let i = 0; i <= last * 4; i++) {
     const part = i / (last * 4);
@@ -104,7 +106,7 @@ const foot = (...right) =>
   h(
     ".foot.in.d3",
     null,
-    !(step === "welcome" || (single && step === start)) &&
+    !(step === "welcome" || step === "home" || (single && step === start)) &&
       round("back", tr("Back"), "back", goBack),
     h("span.gap"),
     ...right,
@@ -153,11 +155,14 @@ function go(next, problem = "") {
   (view.querySelector("input") || view.querySelector("h1"))?.focus();
 }
 function after() {
+  if (start === "home" && step !== "home") return go("home");
   if (single) return sky.send("close");
   const list = path();
   go(list[at(step) + 1]);
 }
 function goBack() {
+  if (start === "home" && ["ai", "access", "shortcut", "mcp"].includes(step))
+    return go("home");
   if (place[step]) return go(trouble && step !== "voice" ? step : place[step]);
   go(path()[at(step) - 1]);
 }
@@ -183,6 +188,84 @@ const scrollPhrase = () =>
 const spoken = () => prefs.voice;
 
 const screens = {
+  home() {
+    const providerLabel = prefs.configured
+      ? tr(serviceName(prefs.provider)) +
+        (prefs.model ? " · " + modelName(prefs.model) : "")
+      : "未连接 AI";
+    const { mic, input, screen } = prefs.permissions || {};
+    const allGranted =
+      (prefs.voice === false || mic === "ready") &&
+      (prefs.platform === "win32" || (input === "ready" && screen === "ready"));
+    const shortcutText = prefs.shortcutKeys?.length
+      ? prefs.shortcutKeys.join(" + ")
+      : "点击设置";
+    const tile = (kicker, badgeText, badgeKind, title, detail, onclick) =>
+      h(
+        "button.home-tile",
+        { type: "button", onclick },
+        h(
+          ".top-row",
+          null,
+          h("span.kicker", null, kicker),
+          h("span.home-pill" + (badgeKind ? "." + badgeKind : ""), null, badgeText),
+        ),
+        h("b", null, title),
+        h("small", null, detail),
+      );
+    show(
+      copy(
+        "ReaDive 控制台",
+        "左侧主界面管理模型、MCP 与权限；顶部悬浮气泡框随时听你语音控电脑。",
+        true,
+      ),
+      h(
+        ".home-grid.in.d2",
+        null,
+        tile(
+          "当前模型 / Agent",
+          prefs.configured ? "已连接" : "待配置",
+          prefs.configured ? "ok" : "warn",
+          providerLabel,
+          "切换 Codex、Claude、Gemini、Kimi、DeepSeek、通义千问等",
+          () => go("ai"),
+        ),
+        tile(
+          "MCP 接入（外部 Agent）",
+          "支持复制",
+          "ok",
+          "WorkBuddy / AntiGravity / Codex",
+          "一键写入或复制 MCP 配置，用你自己的 Agent 额度控电脑",
+          () => go("mcp"),
+        ),
+        tile(
+          "全局呼出快捷键",
+          "单键 / 组合键",
+          "",
+          shortcutText,
+          "支持单按右侧 Option / Command、F1-F12 或任意组合键",
+          () => sky.invoke("setup", "openShortcut"),
+        ),
+        tile(
+          "系统权限与语音",
+          allGranted ? "全部就绪" : "需要授权",
+          allGranted ? "ok" : "warn",
+          allGranted ? "屏幕 · 辅助功能 · 麦克风已就绪" : "查看并开启系统权限",
+          prefs.localVoice
+            ? "离线 Whisper 中文语音引擎已就绪"
+            : "点击管理屏幕与辅助功能权限",
+          () => go("access"),
+        ),
+      ),
+      foot(
+        btn("sec", "悬浮条设置", () => sky.invoke("setup", "openBarSettings")),
+        primary("唤出顶部悬浮条", async () => {
+          await sky.invoke("setup", "showBar");
+          sky.send("close");
+        }),
+      ),
+    );
+  },
   welcome() {
     const text = h("span");
     const mark = h("i.st");
@@ -1664,9 +1747,18 @@ document.onkeydown = (event) => {
 window.addEventListener("focus", async () => {
   if (!prefs) return;
   const before = JSON.stringify(prefs.permissions);
+  const beforeShortcut = prefs.shortcut;
+  const beforeProvider = prefs.provider + ":" + prefs.model;
   prefs = await sky.invoke("settings");
   if (step === "access" && JSON.stringify(prefs.permissions) !== before)
     go("access", trouble);
+  else if (
+    step === "home" &&
+    (JSON.stringify(prefs.permissions) !== before ||
+      prefs.shortcut !== beforeShortcut ||
+      prefs.provider + ":" + prefs.model !== beforeProvider)
+  )
+    go("home");
 });
 Promise.all([sky.invoke("settings"), sky.invoke("setup", "begin")]).then(
   ([saved, wanted]) => {

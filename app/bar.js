@@ -5,6 +5,11 @@ const wave = new Wave($("wave"));
 $("gear").append(draw("gear"));
 $("go").append(draw("mic"));
 $("stop").append(draw("stop"));
+$("appBtn").onclick = () => {
+  if (typeof closeSettings === "function" && !$("settings").hidden)
+    closeSettings();
+  sky.invoke("openSetup", "home").catch(() => {});
+};
 
 let prefs,
   // What the bar is doing. Only the main process changes it, except for a

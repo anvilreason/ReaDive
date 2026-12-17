@@ -622,7 +622,23 @@ handle("setup", async (action, value) => {
     return ui("listen");
   }
   if (action === "quiet") return setup.stopTrial();
-  if (action === "showBar") return show();
+  if (action === "openShortcut") {
+    setup.close();
+    await show();
+    ui("settings", "shortcut");
+    return;
+  }
+  if (action === "openBarSettings") {
+    setup.close();
+    await show();
+    ui("settings", "main");
+    return;
+  }
+  if (action === "showBar") {
+    await show();
+    if (config.autoListen && config.voice !== false && !voice) ui("listen");
+    return;
+  }
   if (action === "finish") {
     const next = onboard(config);
     delete next.setupStep;
@@ -900,6 +916,7 @@ async function show() {
     } else previous = driver.active?.();
   }
   bar.show();
+  if (mac) bar.moveTop();
   bar.focus();
   ui("focus");
   if (waylandOnly && previous?.error) problem(previous.error.message);
@@ -2212,6 +2229,7 @@ else
         bar.hide();
       } else {
         open();
+        if (config.autoListen && config.voice !== false && !voice) ui("listen");
       }
     };
     hotkey = new Hotkey(globalShortcut, toggle);
@@ -2225,11 +2243,20 @@ else
     presence = new Presence({ state: presenceState, choose, open: show, tr });
     applyPresence();
     if (!waylandOnly) updates.schedule(config.automaticUpdates);
-    // macOS activates the app on its first launch. That must not reveal a
-    // login start; a later Dock click still opens the bar.
-    app.on("activate", (_, visible) => {
-      if (setup?.active) return visible ? undefined : setup.returnToWindow();
-      if (!startedAtLogin || barReady) open();
+    // Clicking the ReaDive App icon in the Dock opens the main App console
+    // (or restores it if already open), giving ReaDive both a full App window
+    // and the top floating bubble bar.
+    app.on("activate", () => {
+      if (waylandOnly || !setup) {
+        if (!startedAtLogin || barReady) open();
+        return;
+      }
+      if (setup.active) return setup.returnToWindow();
+      if (barReady) {
+        return setup.open(
+          config.onboarded ? "home" : config.setupStep || "welcome",
+        );
+      }
     });
     app.on("second-instance", (_, argv, _cwd, data) => {
       if (argv.includes("--stop")) {
@@ -2240,8 +2267,11 @@ else
       else if (
         !argv.includes(LOGIN_FLAG) &&
         Boolean(data?.waylandOnly) === waylandOnly
-      )
-        open();
+      ) {
+        if (!waylandOnly && setup)
+          setup.open(config.onboarded ? "home" : config.setupStep || "welcome");
+        else open();
+      }
     });
     function displayChanged() {
       if (bar.isDestroyed()) return;
