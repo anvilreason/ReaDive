@@ -301,34 +301,54 @@ const pages = {
     return [find, list];
   },
   switch() {
+    return [
+      opens(
+        "连接 agent 的产品",
+        "选择 Agent 客户端并复制或一键写入 MCP",
+        () => go("switchAgents"),
+      ),
+      opens(
+        "连接模型供应商的 API keys",
+        "选择模型供应商并填写专属 API Key",
+        () => go("switchApis"),
+      ),
+      tip("新连接验证通过前，当前 AI 会保持可用。"),
+    ];
+  },
+  switchAgents() {
     const setup = (step) => () => {
       closeSettings();
       sky.invoke("openSetup", step).catch(fail);
     };
     return [
-      h(".lab", null, "连接 Agent 产品（支持复制 MCP）"),
-      opens("Codex（ChatGPT）", "复制 / 一键写入 Codex MCP，或登录账号", setup("mcp:codex")),
+      opens("Codex（ChatGPT）", "复制 / 一键写入 Codex MCP", setup("mcp:codex")),
       opens("Claude（Claude Code）", "复制 / 一键写入 Claude Code MCP", setup("mcp:claude-code")),
       opens("AntiGravity（Gemini）", "复制 / 一键写入 AntiGravity MCP", setup("mcp:antigravity")),
-      opens("WorkBuddy", "复制 / 一键写入腾讯 WorkBuddy MCP", setup("mcp:workbuddy")),
-      opens("Kimi", "一键复制标准 MCP 配置接入 Kimi 客户端", setup("mcp:kimi")),
-      opens("DeepSeek", "一键复制标准 MCP 配置接入 DeepSeek 客户端", setup("mcp:deepseek")),
-      opens("通义千问", "一键复制标准 MCP 配置接入通义千问客户端", setup("mcp:qwen")),
-      opens("智谱清言", "一键复制标准 MCP 配置接入智谱清言客户端", setup("mcp:zhipu")),
-      opens("豆包", "一键复制标准 MCP 配置接入豆包客户端", setup("mcp:doubao")),
-      opens("小米 MiLM", "一键复制标准 MCP 配置接入小米 MiLM 客户端", setup("mcp:xiaomi")),
-      h(".lab", null, "连接外部模型供应商的 API Keys"),
-      opens("Codex（ChatGPT）", "填写 OpenAI API Key（sk-...）直连", setup("key:OpenAI")),
-      opens("Claude（Claude Code）", "填写 Claude 专属 API Key（sk-ant- / sk-or-）", setup("preset:claude")),
-      opens("AntiGravity（Gemini）", "填写 Google Gemini API Key（AIza...）", setup("key:Google")),
-      opens("WorkBuddy", "填写 WorkBuddy / 腾讯混元 API Key", setup("preset:workbuddy")),
-      opens("Kimi", "填写 Kimi（月之暗面）API Key（sk-...）", setup("preset:kimi")),
-      opens("DeepSeek", "填写 DeepSeek 官方 API Key（sk-...）", setup("preset:deepseek")),
-      opens("通义千问", "填写阿里云百炼 API Key（sk-...）", setup("preset:qwen")),
-      opens("智谱清言", "填写智谱清言 API Key（ID.Secret）", setup("preset:zhipu")),
-      opens("豆包", "填写火山方舟（豆包）API Key（UUID）", setup("preset:doubao")),
-      opens("小米 MiLM", "填写小米 MiLM 开放平台 API Key", setup("preset:xiaomi")),
-      tip("新连接验证通过前，当前 AI 会保持可用。"),
+      opens("WorkBuddy", "复制 / 一键写入 WorkBuddy MCP", setup("mcp:workbuddy")),
+      opens("Kimi", "一键复制标准 MCP 配置", setup("mcp:kimi")),
+      opens("DeepSeek", "一键复制标准 MCP 配置", setup("mcp:deepseek")),
+      opens("通义千问", "一键复制标准 MCP 配置", setup("mcp:qwen")),
+      opens("智谱清言", "一键复制标准 MCP 配置", setup("mcp:zhipu")),
+      opens("豆包", "一键复制标准 MCP 配置", setup("mcp:doubao")),
+      opens("小米 MiLM", "一键复制标准 MCP 配置", setup("mcp:xiaomi")),
+    ];
+  },
+  switchApis() {
+    const setup = (step) => () => {
+      closeSettings();
+      sky.invoke("openSetup", step).catch(fail);
+    };
+    return [
+      opens("Codex（ChatGPT）", "填写 OpenAI API Key（sk-...）", setup("key:OpenAI")),
+      opens("Claude（Claude Code）", "填写 Claude 专属 API Key", setup("preset:claude")),
+      opens("AntiGravity（Gemini）", "填写 Google Gemini Key（AIza...）", setup("key:Google")),
+      opens("WorkBuddy", "填写 WorkBuddy / 混元 API Key", setup("preset:workbuddy")),
+      opens("Kimi", "填写月之暗面 API Key", setup("preset:kimi")),
+      opens("DeepSeek", "填写 DeepSeek 官方 API Key", setup("preset:deepseek")),
+      opens("通义千问", "填写阿里云百炼 API Key", setup("preset:qwen")),
+      opens("智谱清言", "填写智谱 API Key（ID.Secret）", setup("preset:zhipu")),
+      opens("豆包", "填写火山方舟 API Key（UUID）", setup("preset:doubao")),
+      opens("小米 MiLM", "填写小米开放平台 API Key", setup("preset:xiaomi")),
     ];
   },
   voice() {
@@ -613,6 +633,8 @@ const titles = {
   ai: ["Your AI", "main"],
   models: ["More models", "ai"],
   switch: ["Switch AI", "ai"],
+  switchAgents: ["连接 agent 的产品", "switch"],
+  switchApis: ["连接模型供应商的 API keys", "switch"],
   voice: ["Voice", "main"],
   language: ["Language", "voice"],
   ask: ["Ask before", "main"],

@@ -409,28 +409,95 @@ h1 {
 }
 /* ReaDive Dual-Track Model & Agent Grid */
 .ai-grid-wrap {
-  bottom: 84px;
+  bottom: 86px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
   left: 72px;
   overflow-y: auto;
   padding-right: 4px;
   position: absolute;
   right: 40px;
-  top: 142px;
+  top: 162px;
+}
+.choice-two {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: 1fr 1fr;
+  left: 72px;
+  position: absolute;
+  right: 40px;
+  top: 186px;
+}
+.choice-card {
+  align-items: flex-start;
+  background: color-mix(in srgb, var(--color-surface-solid) 78%, transparent);
+  border-radius: var(--radius-sheet);
+  box-shadow:
+    inset 0 0 0 1px var(--color-line),
+    0 14px 34px -16px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 220px;
+  padding: 24px 24px 22px;
+  text-align: left;
+  transition:
+    background var(--motion-quick),
+    box-shadow var(--motion-quick),
+    transform var(--motion-quick) var(--ease-out);
+}
+.choice-card:hover {
+  background: color-mix(in srgb, var(--color-surface-solid) 92%, var(--color-ice) 8%);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--color-ice) 45%, transparent),
+    0 18px 40px -14px rgba(0, 0, 0, 0.55);
+  transform: translateY(-2px);
+}
+.choice-card .choice-badge {
+  align-items: center;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 11px;
+}
+.choice-card .choice-badge.agent {
+  background: color-mix(in srgb, var(--color-ice) 20%, transparent);
+  color: var(--color-ice);
+}
+.choice-card .choice-badge.api {
+  background: color-mix(in srgb, var(--color-ok) 20%, transparent);
+  color: var(--color-ok);
+}
+.choice-card strong {
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+}
+.choice-card p {
+  color: var(--color-text-2);
+  font-size: var(--size-label);
+  line-height: 1.55;
+}
+.choice-card .choice-cta {
+  color: var(--color-ice);
+  font-size: var(--size-label);
+  font-weight: 600;
+  margin-top: auto;
 }
 .ai-sec-title {
   color: var(--color-text-2);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.02em;
   margin-top: 2px;
 }
 .ai-grid {
   display: grid;
-  gap: 8px;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
 }
 .ai-tile {
   background: color-mix(in srgb, var(--color-surface-solid) 78%, transparent);

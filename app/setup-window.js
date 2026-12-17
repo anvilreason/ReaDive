@@ -17,6 +17,8 @@ const steps = [
   "mic",
   "voice",
   "ai",
+  "agentList",
+  "apiList",
   "chatgpt",
   "key",
   "server",

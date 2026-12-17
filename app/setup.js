@@ -34,14 +34,16 @@ const heights = {
   mic: 0.16,
   voice: 0.16,
   ai: 0.34,
-  chatgpt: 0.34,
-  local: 0.34,
-  key: 0.34,
-  server: 0.34,
-  mcp: 0.34,
-  access: 0.52,
-  home: 0.7,
-  shortcut: 0.84,
+  agentList: 0.38,
+  apiList: 0.38,
+  chatgpt: 0.4,
+  local: 0.4,
+  key: 0.4,
+  server: 0.4,
+  mcp: 0.4,
+  access: 0.56,
+  home: 0.72,
+  shortcut: 0.85,
   practice: 0.9,
   ready: 1,
 };
@@ -65,16 +67,19 @@ const railStops = () => [
 ];
 const place = {
   voice: "mic",
-  chatgpt: "ai",
-  local: "ai",
-  key: "ai",
-  server: "ai",
-  mcp: "ai",
+  agentList: "ai",
+  apiList: "ai",
+  chatgpt: "agentList",
+  local: "apiList",
+  key: "apiList",
+  server: "apiList",
+  mcp: "agentList",
 };
-const at = (name) => path().indexOf(place[name] || name);
+const at = (name) => path().indexOf(place[place[name] || name] || place[name] || name);
 const railIndex = (name) => {
   const stops = railStops();
-  const mapped = place[name] || (name === "practice" ? "shortcut" : name);
+  const root = place[place[name] || name] || place[name] || name;
+  const mapped = root === "practice" ? "shortcut" : root;
   const idx = stops.findIndex((s) => s.step === mapped);
   return idx >= 0 ? idx : 0;
 };
@@ -324,7 +329,9 @@ const screens = {
       (prefs.platform === "win32" || (input === "ready" && screen === "ready"));
     const shortcutText = prefs.shortcutKeys?.length
       ? prefs.shortcutKeys.join(" + ")
-      : "点击设置";
+      : "⌥ Space";
+    const shortcutReady = !prefs.shortcutFixed;
+    const voiceReady = prefs.voice !== false;
     const tile = (kicker, badgeText, badgeKind, title, detail, onclick) =>
       h(
         "button.home-tile",
@@ -341,46 +348,46 @@ const screens = {
     show(
       copy(
         "ReaDive 控制台",
-        "左侧主界面管理模型、MCP 与权限；顶部悬浮气泡框随时听你语音控电脑。",
+        "左侧魔术条滑动切换视图；顶部悬浮气泡框与控制台实时同步。",
         true,
       ),
       h(
         ".home-grid.in.d2",
         null,
         tile(
-          "当前模型 / Agent",
+          "当前模型",
           activeAgent || prefs.configured ? "已连接" : "待配置",
           activeAgent || prefs.configured ? "ok" : "warn",
           providerLabel,
-          "切换 Codex、Claude、AntiGravity、Kimi、DeepSeek、通义千问等",
+          activeAgent
+            ? "已通过 MCP 接入当前模型，点击可切换 Agent 或 API Keys"
+            : "与顶部悬浮条同步一致，点击可切换模型或接入方式",
           () => go("ai"),
         ),
         tile(
-          "MCP 接入（外部 Agent）",
-          activeAgent ? "当前已选" : "支持复制",
-          "ok",
-          activeAgent ? activeAgent.name : "选择并复制对应 Agent MCP",
-          activeAgent
-            ? "已切换为当前唯一接入供应商，点击可切换或复制 MCP 配置"
-            : "点击选择要接入的 Agent，复制或写入后自动切换为当前供应商",
-          () => go("mcp"),
-        ),
-        tile(
           "全局呼出快捷键",
-          "单键 / 组合键",
-          "",
+          shortcutReady ? "已生效" : "系统托管",
+          shortcutReady ? "ok" : "warn",
           shortcutText,
           "支持单按右侧 Option / Command、F1-F12 或任意组合键",
           () => sky.invoke("setup", "openShortcut"),
         ),
         tile(
-          "系统权限与语音",
+          "语音识别引擎",
+          voiceReady ? "已就绪" : "已关闭",
+          voiceReady ? "ok" : "warn",
+          prefs.hears === "ai"
+            ? "AI 实时语音通道"
+            : "离线 Whisper 中文引擎",
+          "支持背景降噪与正常音量识别，点击管理语音设置",
+          () => go("mic"),
+        ),
+        tile(
+          "系统权限",
           allGranted ? "全部就绪" : "需要授权",
           allGranted ? "ok" : "warn",
           allGranted ? "屏幕 · 辅助功能 · 麦克风已就绪" : "查看并开启系统权限",
-          prefs.localVoice
-            ? "离线 Whisper 中文语音引擎已就绪"
-            : "点击管理屏幕与辅助功能权限",
+          "仅在你下达指令时看屏并协助点按，随时可接管暂停",
           () => go("access"),
         ),
       ),
@@ -515,244 +522,129 @@ const screens = {
     }, 8000);
   },
   ai() {
-    const openPreset = (id) => {
-      selectedPresetId = id;
-      go("server");
-    };
+    show(
+      copy(
+        "选择连接方式",
+        "请选择通过 MCP 接入你的 Agent 产品，或直接配置模型供应商的 API keys。",
+        true,
+      ),
+      h(
+        ".choice-two.in.d2",
+        null,
+        h(
+          "button.choice-card",
+          { type: "button", onclick: () => go("agentList") },
+          h("span.choice-badge.agent", null, "MCP 接入"),
+          h("strong", null, "连接 agent 的产品"),
+          h(
+            "p",
+            null,
+            "将 ReaDive 接入 Codex、Claude Code、AntiGravity、WorkBuddy、Kimi、DeepSeek 等客户端，直接消耗你自己的 Agent 额度。",
+          ),
+          h("span.choice-cta", null, "选择 Agent 产品 →"),
+        ),
+        h(
+          "button.choice-card",
+          { type: "button", onclick: () => go("apiList") },
+          h("span.choice-badge.api", null, "密钥直连"),
+          h("strong", null, "连接模型供应商的 API keys"),
+          h(
+            "p",
+            null,
+            "选择模型供应商并填写对应的官方 API Key（带专属格式校验防混用），直接按你自己的 Token 额度调用。",
+          ),
+          h("span.choice-cta", null, "选择模型供应商 →"),
+        ),
+      ),
+      foot(
+        prefs.configured || prefs.activeAgent
+          ? primary("返回控制台", () => go("home"))
+          : link(tr("Decide later"), after),
+      ),
+    );
+  },
+  agentList() {
     const openMcp = (client) => {
       selectedMcpClient = client;
       go("mcp");
     };
-    const openKey = (serviceNameHint) => {
-      selectedKeyHint = serviceNameHint || null;
-      go("key");
-    };
     const agentItems = [
-      {
-        title: "Codex（ChatGPT）",
-        badge: "MCP/登录",
-        tagKind: "mcp",
-        abbr: "CX",
-        color: "linear-gradient(135deg,#2563eb,#4f46e5)",
-        desc: "复制/写入 MCP 或登录账号",
-        featured: true,
-        action: () => openMcp("codex"),
-      },
-      {
-        title: "Claude（Claude Code）",
-        badge: "MCP",
-        tagKind: "mcp",
-        abbr: "CC",
-        color: "linear-gradient(135deg,#d97757,#b45309)",
-        desc: "复制或一键写入 MCP",
-        action: () => openMcp("claude-code"),
-      },
-      {
-        title: "AntiGravity（Gemini）",
-        badge: "MCP",
-        tagKind: "mcp",
-        abbr: "AG",
-        color: "linear-gradient(135deg,#7c3aed,#2563eb)",
-        desc: "复制或一键写入 MCP",
-        action: () => openMcp("antigravity"),
-      },
-      {
-        title: "WorkBuddy",
-        badge: "MCP",
-        tagKind: "mcp",
-        abbr: "WB",
-        color: "linear-gradient(135deg,#0ea5e9,#0d9488)",
-        desc: "复制或一键写入 MCP",
-        action: () => openMcp("workbuddy"),
-      },
-      {
-        title: "Kimi",
-        badge: "复制 MCP",
-        tagKind: "mcp",
-        abbr: "KM",
-        color: "linear-gradient(135deg,#0f172a,#334155)",
-        desc: "一键复制标准 MCP 配置",
-        action: () => openMcp("kimi"),
-      },
-      {
-        title: "DeepSeek",
-        badge: "复制 MCP",
-        tagKind: "mcp",
-        abbr: "DS",
-        color: "linear-gradient(135deg,#1d4ed8,#3b82f6)",
-        desc: "一键复制标准 MCP 配置",
-        action: () => openMcp("deepseek"),
-      },
-      {
-        title: "通义千问",
-        badge: "复制 MCP",
-        tagKind: "mcp",
-        abbr: "QW",
-        color: "linear-gradient(135deg,#4f46e5,#7c3aed)",
-        desc: "一键复制标准 MCP 配置",
-        action: () => openMcp("qwen"),
-      },
-      {
-        title: "智谱清言",
-        badge: "复制 MCP",
-        tagKind: "mcp",
-        abbr: "ZP",
-        color: "linear-gradient(135deg,#1e40af,#0284c7)",
-        desc: "一键复制标准 MCP 配置",
-        action: () => openMcp("zhipu"),
-      },
-      {
-        title: "豆包",
-        badge: "复制 MCP",
-        tagKind: "mcp",
-        abbr: "DB",
-        color: "linear-gradient(135deg,#0891b2,#2563eb)",
-        desc: "一键复制标准 MCP 配置",
-        action: () => openMcp("doubao"),
-      },
-      {
-        title: "小米 MiLM",
-        badge: "复制 MCP",
-        tagKind: "mcp",
-        abbr: "MI",
-        color: "linear-gradient(135deg,#ea580c,#f97316)",
-        desc: "一键复制标准 MCP 配置",
-        action: () => openMcp("xiaomi"),
-      },
-    ];
-    const providerItems = [
-      {
-        title: "Codex（ChatGPT）",
-        badge: "API",
-        tagKind: "",
-        abbr: "CX",
-        color: "linear-gradient(135deg,#2563eb,#4f46e5)",
-        desc: "OpenAI API Key（sk-...）",
-        action: () => openKey("OpenAI"),
-      },
-      {
-        title: "Claude（Claude Code）",
-        badge: "API",
-        tagKind: "",
-        abbr: "CL",
-        color: "linear-gradient(135deg,#d97757,#9a3412)",
-        desc: "Claude 专属 API Key",
-        action: () => openPreset("claude"),
-      },
-      {
-        title: "AntiGravity（Gemini）",
-        badge: "API",
-        tagKind: "",
-        abbr: "GM",
-        color: "linear-gradient(135deg,#0284c7,#2563eb)",
-        desc: "Google Gemini Key（AIza...）",
-        action: () => openKey("Google"),
-      },
-      {
-        title: "WorkBuddy",
-        badge: "API",
-        tagKind: "cn",
-        abbr: "WB",
-        color: "linear-gradient(135deg,#0ea5e9,#0d9488)",
-        desc: "WorkBuddy / 混元 API Key",
-        action: () => openPreset("workbuddy"),
-      },
-      {
-        title: "Kimi",
-        badge: "API",
-        tagKind: "cn",
-        abbr: "KM",
-        color: "linear-gradient(135deg,#0f172a,#334155)",
-        desc: "月之暗面 API Key",
-        action: () => openPreset("kimi"),
-      },
-      {
-        title: "DeepSeek",
-        badge: "API",
-        tagKind: "cn",
-        abbr: "DS",
-        color: "linear-gradient(135deg,#1d4ed8,#3b82f6)",
-        desc: "DeepSeek 官方 API Key",
-        action: () => openPreset("deepseek"),
-      },
-      {
-        title: "通义千问",
-        badge: "API",
-        tagKind: "cn",
-        abbr: "QW",
-        color: "linear-gradient(135deg,#4f46e5,#7c3aed)",
-        desc: "阿里云百炼 API Key",
-        action: () => openPreset("qwen"),
-      },
-      {
-        title: "智谱清言",
-        badge: "API",
-        tagKind: "cn",
-        abbr: "ZP",
-        color: "linear-gradient(135deg,#1e40af,#0284c7)",
-        desc: "智谱 API Key（ID.Secret）",
-        action: () => openPreset("zhipu"),
-      },
-      {
-        title: "豆包",
-        badge: "API",
-        tagKind: "cn",
-        abbr: "DB",
-        color: "linear-gradient(135deg,#0891b2,#2563eb)",
-        desc: "火山方舟 API Key（UUID）",
-        action: () => openPreset("doubao"),
-      },
-      {
-        title: "小米 MiLM",
-        badge: "API",
-        tagKind: "cn",
-        abbr: "MI",
-        color: "linear-gradient(135deg,#ea580c,#f97316)",
-        desc: "小米开放平台 API Key",
-        action: () => openPreset("xiaomi"),
-      },
+      { title: "Codex（ChatGPT）", badge: "写入/复制", abbr: "CX", color: "linear-gradient(135deg,#2563eb,#4f46e5)", desc: "写入 ~/.codex 或复制 TOML", action: () => openMcp("codex") },
+      { title: "Claude（Claude Code）", badge: "写入/复制", abbr: "CC", color: "linear-gradient(135deg,#d97757,#b45309)", desc: "写入 ~/.claude.json 或复制", action: () => openMcp("claude-code") },
+      { title: "AntiGravity（Gemini）", badge: "写入/复制", abbr: "AG", color: "linear-gradient(135deg,#7c3aed,#2563eb)", desc: "写入 mcp_config.json 或复制", action: () => openMcp("antigravity") },
+      { title: "WorkBuddy", badge: "写入/复制", abbr: "WB", color: "linear-gradient(135deg,#0ea5e9,#0d9488)", desc: "写入 ~/.workbuddy 或复制", action: () => openMcp("workbuddy") },
+      { title: "Kimi", badge: "复制 MCP", abbr: "KM", color: "linear-gradient(135deg,#0f172a,#334155)", desc: "一键复制标准 MCP 配置", action: () => openMcp("kimi") },
+      { title: "DeepSeek", badge: "复制 MCP", abbr: "DS", color: "linear-gradient(135deg,#1d4ed8,#3b82f6)", desc: "一键复制标准 MCP 配置", action: () => openMcp("deepseek") },
+      { title: "通义千问", badge: "复制 MCP", abbr: "QW", color: "linear-gradient(135deg,#4f46e5,#7c3aed)", desc: "一键复制标准 MCP 配置", action: () => openMcp("qwen") },
+      { title: "智谱清言", badge: "复制 MCP", abbr: "ZP", color: "linear-gradient(135deg,#1e40af,#0284c7)", desc: "一键复制标准 MCP 配置", action: () => openMcp("zhipu") },
+      { title: "豆包", badge: "复制 MCP", abbr: "DB", color: "linear-gradient(135deg,#0891b2,#2563eb)", desc: "一键复制标准 MCP 配置", action: () => openMcp("doubao") },
+      { title: "小米 MiLM", badge: "复制 MCP", abbr: "MI", color: "linear-gradient(135deg,#ea580c,#f97316)", desc: "一键复制标准 MCP 配置", action: () => openMcp("xiaomi") },
     ];
     const tile = (item) =>
       h(
-        "button.ai-tile" + (item.featured ? ".featured" : ""),
-        { onclick: item.action },
+        "button.ai-tile",
+        { type: "button", onclick: item.action },
         h(
           ".ai-tile-head",
           null,
           h("span.ai-dot", { style: "background:" + item.color }, item.abbr),
           h("strong", null, item.title),
-          h(
-            "em.ai-tag" + (item.tagKind ? "." + item.tagKind : ""),
-            null,
-            item.badge,
-          ),
+          h("em.ai-tag.mcp", null, item.badge),
         ),
         h("small", null, item.desc),
       );
     show(
       copy(
-        "选择你的 AI",
-        "上方「连接 Agent 产品」提供 MCP 接入与一键复制；下方「连接外部模型供应商的 API Keys」为纯 API 密钥直连（含专属格式防混用校验）。",
+        "连接 agent 的产品",
+        "选择一个 Agent 产品进入 MCP 配置页（支持一键复制，原生客户端支持一键真实写入）。",
         true,
       ),
+      h(".ai-grid-wrap.in.d2", null, h(".ai-grid", null, ...agentItems.map(tile))),
+      foot(),
+    );
+  },
+  apiList() {
+    const openPreset = (id) => {
+      selectedPresetId = id;
+      go("server");
+    };
+    const openKey = (serviceNameHint) => {
+      selectedKeyHint = serviceNameHint || null;
+      go("key");
+    };
+    const providerItems = [
+      { title: "Codex（ChatGPT）", badge: "API", abbr: "CX", color: "linear-gradient(135deg,#2563eb,#4f46e5)", desc: "OpenAI API Key（sk-...）", action: () => openKey("OpenAI") },
+      { title: "Claude（Claude Code）", badge: "API", abbr: "CL", color: "linear-gradient(135deg,#d97757,#9a3412)", desc: "Claude 专属 API Key", action: () => openPreset("claude") },
+      { title: "AntiGravity（Gemini）", badge: "API", abbr: "GM", color: "linear-gradient(135deg,#0284c7,#2563eb)", desc: "Google Gemini Key（AIza...）", action: () => openKey("Google") },
+      { title: "WorkBuddy", badge: "API", abbr: "WB", color: "linear-gradient(135deg,#0ea5e9,#0d9488)", desc: "WorkBuddy / 混元 API Key", action: () => openPreset("workbuddy") },
+      { title: "Kimi", badge: "API", abbr: "KM", color: "linear-gradient(135deg,#0f172a,#334155)", desc: "月之暗面 API Key", action: () => openPreset("kimi") },
+      { title: "DeepSeek", badge: "API", abbr: "DS", color: "linear-gradient(135deg,#1d4ed8,#3b82f6)", desc: "DeepSeek 官方 API Key", action: () => openPreset("deepseek") },
+      { title: "通义千问", badge: "API", abbr: "QW", color: "linear-gradient(135deg,#4f46e5,#7c3aed)", desc: "阿里云百炼 API Key", action: () => openPreset("qwen") },
+      { title: "智谱清言", badge: "API", abbr: "ZP", color: "linear-gradient(135deg,#1e40af,#0284c7)", desc: "智谱 API Key（ID.Secret）", action: () => openPreset("zhipu") },
+      { title: "豆包", badge: "API", abbr: "DB", color: "linear-gradient(135deg,#0891b2,#2563eb)", desc: "火山方舟 API Key（UUID）", action: () => openPreset("doubao") },
+      { title: "小米 MiLM", badge: "API", abbr: "MI", color: "linear-gradient(135deg,#ea580c,#f97316)", desc: "小米开放平台 API Key", action: () => openPreset("xiaomi") },
+    ];
+    const tile = (item) =>
       h(
-        ".ai-grid-wrap.in.d2",
-        null,
-        h("div.ai-sec-title", null, "连接 Agent 产品（支持复制 MCP）"),
-        h(".ai-grid", null, ...agentItems.map(tile)),
-        h("div.ai-sec-title", null, "连接外部模型供应商的 API Keys"),
-        h(".ai-grid", null, ...providerItems.map(tile)),
+        "button.ai-tile",
+        { type: "button", onclick: item.action },
+        h(
+          ".ai-tile-head",
+          null,
+          h("span.ai-dot", { style: "background:" + item.color }, item.abbr),
+          h("strong", null, item.title),
+          h("em.ai-tag.cn", null, item.badge),
+        ),
+        h("small", null, item.desc),
+      );
+    show(
+      copy(
+        "连接模型供应商的 API keys",
+        "选择模型供应商后填写对应专属 API Key（自动识别校验，防止混用其他厂商密钥）。",
+        true,
       ),
-      foot(
-        prefs.configured
-          ? primary(
-              tr("Keep {service}", {
-                service: tr(serviceName(prefs.provider)),
-              }),
-              after,
-            )
-          : link(tr("Decide later"), after),
-      ),
+      h(".ai-grid-wrap.in.d2", null, h(".ai-grid", null, ...providerItems.map(tile))),
+      foot(),
     );
   },
   async mcp() {
@@ -1727,7 +1619,11 @@ const screens = {
         h("u", null, tr("Turn on")),
       );
     const live = prefs.hears === "ai" && prefs.configured;
-    const service = tr(serviceName(prefs.provider));
+    const activeAgent =
+      prefs.activeAgent && typeof ReaDivePresets !== "undefined"
+        ? ReaDivePresets.getAgentSpec(prefs.activeAgent)
+        : null;
+    const service = activeAgent ? activeAgent.name : tr(serviceName(prefs.provider));
     const toggle = h(
       "button.tog",
       { role: "switch", "aria-checked": String(prefs.startAtLogin) },
@@ -1991,7 +1887,30 @@ function navigateTarget(raw) {
 
 let onConnector = () => {};
 sky.on((name, data) => {
-  if (name === "prefs") prefs = data;
+  if (name === "prefs") {
+    const prevKey = [
+      prefs?.provider,
+      prefs?.model,
+      prefs?.activeAgent,
+      prefs?.activeAgentModel,
+      prefs?.shortcut,
+      prefs?.voice,
+      JSON.stringify(prefs?.permissions),
+    ].join("|");
+    prefs = data;
+    const nextKey = [
+      prefs?.provider,
+      prefs?.model,
+      prefs?.activeAgent,
+      prefs?.activeAgentModel,
+      prefs?.shortcut,
+      prefs?.voice,
+      JSON.stringify(prefs?.permissions),
+    ].join("|");
+    if (prevKey !== nextKey && (step === "home" || step === "ready")) {
+      screens[step]();
+    }
+  }
   else if (name === "go") {
     single = !!prefs?.onboarded && !["welcome", "mic"].includes(data);
     start = data === "ai" ? "ai" : data;
@@ -2025,15 +1944,26 @@ window.addEventListener("focus", async () => {
   if (!prefs) return;
   const before = JSON.stringify(prefs.permissions);
   const beforeShortcut = prefs.shortcut;
-  const beforeProvider = prefs.provider + ":" + prefs.model;
+  const beforeProvider = [
+    prefs.provider,
+    prefs.model,
+    prefs.activeAgent,
+    prefs.activeAgentModel,
+  ].join(":");
   prefs = await sky.invoke("settings");
+  const afterProvider = [
+    prefs.provider,
+    prefs.model,
+    prefs.activeAgent,
+    prefs.activeAgentModel,
+  ].join(":");
   if (step === "access" && JSON.stringify(prefs.permissions) !== before)
     go("access", trouble);
   else if (
     step === "home" &&
     (JSON.stringify(prefs.permissions) !== before ||
       prefs.shortcut !== beforeShortcut ||
-      prefs.provider + ":" + prefs.model !== beforeProvider)
+      afterProvider !== beforeProvider)
   )
     go("home");
 });
