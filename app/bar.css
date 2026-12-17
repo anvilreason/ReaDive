@@ -35,55 +35,165 @@
 #appBtn:active {
   transform: scale(0.95);
 }
+#cornerBracket {
+  display: none;
+  height: 78px;
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  width: 78px;
+}
 .orb-dot {
   border: 2px solid var(--color-surface-solid);
   border-radius: 50%;
-  bottom: 2px;
+  bottom: 0;
   display: none;
-  height: 9px;
+  height: 8px;
   position: absolute;
-  right: 2px;
-  width: 9px;
+  right: 0;
+  width: 8px;
 }
-/* Pure full-bleed circular orb when docked to an edge (no clunky outer border) */
-#bar.docked {
-  background: transparent;
-  border-radius: 50%;
-  box-shadow: none;
-}
-#bar.docked #command {
-  gap: 0;
-  height: 42px;
-  justify-content: center;
-  padding: 0;
-}
+/* 3 adaptive docked morphologies: Horizontal (top/bottom), Vertical (left/right), Equal-Arm L-Corner */
 #bar.docked #command > :not(#appBtn) {
   display: none !important;
 }
-#bar.docked #appBtn {
-  border-radius: inherit;
-  height: 42px;
+/* 1. Top / Bottom edge -> sleek horizontal capsule */
+#bar.docked.edge-top,
+#bar.docked.edge-bottom {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ice) 32%, transparent);
+  height: 26px;
+}
+#bar.docked.edge-top {
+  border-radius: 0 0 13px 13px;
+}
+#bar.docked.edge-bottom {
+  border-radius: 13px 13px 0 0;
+}
+#bar.docked.edge-top #command,
+#bar.docked.edge-bottom #command {
+  gap: 0;
+  height: 26px;
+  justify-content: center;
+  padding: 0;
+}
+#bar.docked.edge-top #appBtn,
+#bar.docked.edge-bottom #appBtn {
+  border-radius: 50%;
+  height: 20px;
   overflow: hidden;
-  width: 42px;
+  width: 20px;
 }
-#bar.docked #command img {
-  border-radius: inherit;
-  height: 42px;
+#bar.docked.edge-top #command img,
+#bar.docked.edge-bottom #command img {
+  border-radius: 50%;
+  height: 20px;
   object-fit: cover;
-  width: 42px;
+  width: 20px;
 }
-/* Sleek folded-corner silhouettes when magnetically snapped into one of the 4 screen corners */
-#bar.docked.corner-tl {
-  border-radius: 6px 14px 28px 14px;
+/* 2. Left / Right edge -> sleek vertical capsule */
+#bar.docked.edge-left,
+#bar.docked.edge-right {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ice) 32%, transparent);
+  height: 104px;
 }
-#bar.docked.corner-tr {
-  border-radius: 14px 6px 14px 28px;
+#bar.docked.edge-left {
+  border-radius: 0 13px 13px 0;
 }
-#bar.docked.corner-bl {
-  border-radius: 14px 28px 14px 6px;
+#bar.docked.edge-right {
+  border-radius: 13px 0 0 13px;
 }
+#bar.docked.edge-left #command,
+#bar.docked.edge-right #command {
+  flex-direction: column;
+  gap: 0;
+  height: 104px;
+  justify-content: center;
+  padding: 0;
+}
+#bar.docked.edge-left #appBtn,
+#bar.docked.edge-right #appBtn {
+  border-radius: 50%;
+  height: 20px;
+  overflow: hidden;
+  width: 20px;
+}
+#bar.docked.edge-left #command img,
+#bar.docked.edge-right #command img {
+  border-radius: 50%;
+  height: 20px;
+  object-fit: cover;
+  width: 20px;
+}
+/* 3. Four screen corners -> equal-arm L-shaped corner bracket (top arm === side arm) */
+#bar.docked.corner-tl,
+#bar.docked.corner-tr,
+#bar.docked.corner-bl,
 #bar.docked.corner-br {
-  border-radius: 28px 14px 6px 14px;
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+  height: 78px;
+  position: relative;
+}
+#bar.docked.corner-tl #cornerBracket,
+#bar.docked.corner-tr #cornerBracket,
+#bar.docked.corner-bl #cornerBracket,
+#bar.docked.corner-br #cornerBracket {
+  display: block;
+}
+#bar.docked.corner-tr #cornerBracket {
+  transform: scaleX(-1);
+}
+#bar.docked.corner-bl #cornerBracket {
+  transform: scaleY(-1);
+}
+#bar.docked.corner-br #cornerBracket {
+  transform: scale(-1, -1);
+}
+#bar.docked.corner-tl #command,
+#bar.docked.corner-tr #command,
+#bar.docked.corner-bl #command,
+#bar.docked.corner-br #command {
+  height: 78px;
+  padding: 0;
+  position: relative;
+}
+#bar.docked.corner-tl #appBtn,
+#bar.docked.corner-tr #appBtn,
+#bar.docked.corner-bl #appBtn,
+#bar.docked.corner-br #appBtn {
+  border-radius: 50%;
+  height: 16px;
+  overflow: hidden;
+  position: absolute;
+  width: 16px;
+}
+#bar.docked.corner-tl #appBtn {
+  left: 2px;
+  top: 2px;
+}
+#bar.docked.corner-tr #appBtn {
+  right: 2px;
+  top: 2px;
+}
+#bar.docked.corner-bl #appBtn {
+  bottom: 2px;
+  left: 2px;
+}
+#bar.docked.corner-br #appBtn {
+  bottom: 2px;
+  right: 2px;
+}
+#bar.docked.corner-tl #command img,
+#bar.docked.corner-tr #command img,
+#bar.docked.corner-bl #command img,
+#bar.docked.corner-br #command img {
+  border-radius: 50%;
+  height: 16px;
+  object-fit: cover;
+  width: 16px;
 }
 #bar.docked.listening .orb-dot {
   animation: orbPulse 1.6s ease-in-out infinite;

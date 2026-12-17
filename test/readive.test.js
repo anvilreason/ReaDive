@@ -64,12 +64,12 @@ test("edge/corner magnetic snap pins to 4 edges across main screen and folds onl
   // Center-left snaps to left edge (never stays stranded in the middle)
   const left = snapToEdgeOrCorner(area, { x: 260, y: 400, width: 240, height: 42 });
   assert.equal(left.dock, "edge-left");
-  assert.equal(left.x, 2);
+  assert.equal(left.x, 0);
 
   // Center-right snaps to right edge
   const right = snapToEdgeOrCorner(area, { x: 1100, y: 450, width: 240, height: 42 });
   assert.equal(right.dock, "edge-right");
-  assert.equal(right.x, 1440 - 240 - 2);
+  assert.equal(right.x, 1440 - 240);
 
   // Near top edge (outside small corner pocket) snaps to top edge
   const top = snapToEdgeOrCorner(area, { x: 400, y: 120, width: 240, height: 42 });
@@ -79,12 +79,16 @@ test("edge/corner magnetic snap pins to 4 edges across main screen and folds onl
   const bottom = snapToEdgeOrCorner(area, { x: 500, y: 780, width: 240, height: 42 });
   assert.equal(bottom.dock, "edge-bottom");
 
-  // Inside small top-left corner pocket (diagonal dist <= 115px) folds into corner-tl
-  const tl = snapToEdgeOrCorner(area, { x: 10, y: 30, width: 42, height: 42 });
+  // Wide 240x42 bar dragged into top-right corner pocket folds into corner-tr
+  const trWide = snapToEdgeOrCorner(area, { x: 1185, y: 30, width: 240, height: 42 });
+  assert.equal(trWide.dock, "corner-tr");
+
+  // Inside small top-left corner pocket folds into corner-tl
+  const tl = snapToEdgeOrCorner(area, { x: 10, y: 30, width: 78, height: 78 });
   assert.equal(tl.dock, "corner-tl");
 
   // Inside small bottom-right corner pocket folds into corner-br
-  const br = snapToEdgeOrCorner(area, { x: 1380, y: 845, width: 42, height: 42 });
+  const br = snapToEdgeOrCorner(area, { x: 1355, y: 815, width: 78, height: 78 });
   assert.equal(br.dock, "corner-br");
 });
 

@@ -3,38 +3,42 @@ const compact = { width: 240, height: 42 };
 
 // Snap a dragged bar to the nearest of the 4 screen edges (so it never floats
 // stranded in the middle of the screen), OR fold into a corner ONLY when the
-// bar is within the small diagonal corner pocket (default 115px from vertex).
-function snapToEdgeOrCorner(area, rect, cornerRadius = 115) {
+// bar's matching corner is within the small diagonal corner pocket (default 72px).
+function snapToEdgeOrCorner(area, rect, cornerRadius = 72) {
   const cx = rect.x + rect.width / 2;
   const cy = rect.y + rect.height / 2;
   const rightX = area.x + area.width;
   const bottomY = area.y + area.height;
-  const pad = 2;
 
+  // Measure distance from each of the bar's own outer corners to the matching
+  // screen corner so wide (240px) and compact bars behave identically.
   const corners = [
     {
       dock: "corner-tl",
-      dist: Math.hypot(cx - area.x, cy - area.y),
-      x: area.x + pad,
-      y: area.y + pad,
+      dist: Math.hypot(rect.x - area.x, rect.y - area.y),
+      x: area.x,
+      y: area.y,
     },
     {
       dock: "corner-tr",
-      dist: Math.hypot(cx - rightX, cy - area.y),
-      x: rightX - rect.width - pad,
-      y: area.y + pad,
+      dist: Math.hypot(rect.x + rect.width - rightX, rect.y - area.y),
+      x: rightX - rect.width,
+      y: area.y,
     },
     {
       dock: "corner-bl",
-      dist: Math.hypot(cx - area.x, cy - bottomY),
-      x: area.x + pad,
-      y: bottomY - rect.height - pad,
+      dist: Math.hypot(rect.x - area.x, rect.y + rect.height - bottomY),
+      x: area.x,
+      y: bottomY - rect.height,
     },
     {
       dock: "corner-br",
-      dist: Math.hypot(cx - rightX, cy - bottomY),
-      x: rightX - rect.width - pad,
-      y: bottomY - rect.height - pad,
+      dist: Math.hypot(
+        rect.x + rect.width - rightX,
+        rect.y + rect.height - bottomY,
+      ),
+      x: rightX - rect.width,
+      y: bottomY - rect.height,
     },
   ];
   corners.sort((a, b) => a.dist - b.dist);
@@ -56,7 +60,7 @@ function snapToEdgeOrCorner(area, rect, cornerRadius = 115) {
         area.x + 8,
         Math.min(Math.round(rect.x), rightX - rect.width - 8),
       ),
-      y: area.y + 4,
+      y: area.y,
     },
     {
       dock: "edge-bottom",
@@ -65,12 +69,12 @@ function snapToEdgeOrCorner(area, rect, cornerRadius = 115) {
         area.x + 8,
         Math.min(Math.round(rect.x), rightX - rect.width - 8),
       ),
-      y: bottomY - rect.height - 4,
+      y: bottomY - rect.height,
     },
     {
       dock: "edge-left",
       dist: Math.max(0, cx - area.x),
-      x: area.x + pad,
+      x: area.x,
       y: Math.max(
         area.y + 8,
         Math.min(Math.round(rect.y), bottomY - rect.height - 8),
@@ -79,7 +83,7 @@ function snapToEdgeOrCorner(area, rect, cornerRadius = 115) {
     {
       dock: "edge-right",
       dist: Math.max(0, rightX - cx),
-      x: rightX - rect.width - pad,
+      x: rightX - rect.width,
       y: Math.max(
         area.y + 8,
         Math.min(Math.round(rect.y), bottomY - rect.height - 8),
@@ -142,10 +146,21 @@ class BarBounds {
   place(area, current, size = compact) {
     const within = (value, low, high) =>
       Math.min(high, Math.max(low, Math.ceil(value)));
-    const isOrb =
-      size.width >= 40 && size.width <= 72 && size.height === compact.height;
-    const width = within(size.width, isOrb ? size.width : 180, Math.min(area.width, 480));
-    const height = within(size.height, compact.height, area.height - 24);
+    const isDockedShape =
+      (size.width === 104 && size.height === 26) ||
+      (size.width === 26 && size.height === 104) ||
+      (size.width === 78 && size.height === 78) ||
+      (size.width >= 40 && size.width <= 72 && size.height === compact.height);
+    const width = within(
+      size.width,
+      isDockedShape ? size.width : 180,
+      Math.min(area.width, 480),
+    );
+    const height = within(
+      size.height,
+      isDockedShape ? size.height : compact.height,
+      area.height - 24,
+    );
     if (!current) {
       this.center = area.x + area.width / 2;
       this.top = area.y + 7;
@@ -164,18 +179,34 @@ class BarBounds {
       area.y,
       Math.min(this.top, area.y + area.height - height),
     );
-    // Keep docked orb/expanded bar pinned flush to its snapped edge or corner.
-    if (isOrb && this.dockPos) {
+    // Keep docked edge/corner shapes pinned flush against their snapped edge or corner.
+    if (isDockedShape && this.dockPos) {
       const rightX = area.x + area.width;
       const bottomY = area.y + area.height;
-      if (this.dockPos === "edge-left" || this.dockPos === "corner-tl" || this.dockPos === "corner-bl")
-        x = area.x + 2;
-      if (this.dockPos === "edge-right" || this.dockPos === "corner-tr" || this.dockPos === "corner-br")
-        x = rightX - width - 2;
-      if (this.dockPos === "edge-top" || this.dockPos === "corner-tl" || this.dockPos === "corner-tr")
-        y = area.y + (this.dockPos === "edge-top" ? 4 : 2);
-      if (this.dockPos === "edge-bottom" || this.dockPos === "corner-bl" || this.dockPos === "corner-br")
-        y = bottomY - height - (this.dockPos === "edge-bottom" ? 4 : 2);
+      if (
+        this.dockPos === "edge-left" ||
+        this.dockPos === "corner-tl" ||
+        this.dockPos === "corner-bl"
+      )
+        x = area.x;
+      if (
+        this.dockPos === "edge-right" ||
+        this.dockPos === "corner-tr" ||
+        this.dockPos === "corner-br"
+      )
+        x = rightX - width;
+      if (
+        this.dockPos === "edge-top" ||
+        this.dockPos === "corner-tl" ||
+        this.dockPos === "corner-tr"
+      )
+        y = area.y;
+      if (
+        this.dockPos === "edge-bottom" ||
+        this.dockPos === "corner-bl" ||
+        this.dockPos === "corner-br"
+      )
+        y = bottomY - height;
     }
     this.last = { x, y, width, height };
     return this.last;

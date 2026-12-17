@@ -13,6 +13,24 @@
   </head>
   <body>
     <main id="bar" class="surface">
+      <svg
+        id="cornerBracket"
+        viewBox="0 0 78 78"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id="cornerGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#223a73" stop-opacity="0.96" />
+            <stop offset="100%" stop-color="#0f1c3d" stop-opacity="0.96" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M 1,10 Q 1,1 10,1 L 68,1 A 9,9 0 0 1 68,19 L 31,19 Q 19,19 19,31 L 19,68 A 9,9 0 0 1 1,68 Z"
+          fill="url(#cornerGrad)"
+          stroke="rgba(165,214,255,0.48)"
+          stroke-width="1.2"
+        />
+      </svg>
       <form id="command">
         <button
           id="appBtn"

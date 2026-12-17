@@ -2334,12 +2334,45 @@ else
       // back into the slim Dynamic-Island-like top bar.
       ui("collapse");
     });
+    let dragWatcher = null;
     bar.on("move", () => {
       if (snapping || !config.edgeDock) return;
-      clearTimeout(snapTimer);
-      snapTimer = setTimeout(() => {
-        if (!snapping && config.edgeDock) snapBar();
-      }, 160);
+      // Never snap while the user is still holding the left mouse button down!
+      // Follow the cursor smoothly 1:1, then snap ONCE the instant the mouse is released.
+      if (dragWatcher) return;
+      let idleTicks = 0;
+      let lastBounds = bar.getBounds();
+      dragWatcher = setInterval(() => {
+        if (!bar || bar.isDestroyed()) {
+          clearInterval(dragWatcher);
+          dragWatcher = null;
+          return;
+        }
+        const stillDown = driver.mouseDown?.();
+        if (stillDown === true) {
+          idleTicks = 0;
+          lastBounds = bar.getBounds();
+          return;
+        }
+        if (stillDown === false) {
+          clearInterval(dragWatcher);
+          dragWatcher = null;
+          if (!snapping && config.edgeDock) snapBar();
+          return;
+        }
+        // Fallback when platform has no mouseDown probe: wait for move to settle.
+        const cur = bar.getBounds();
+        if (cur.x === lastBounds.x && cur.y === lastBounds.y) {
+          if (++idleTicks >= 8) {
+            clearInterval(dragWatcher);
+            dragWatcher = null;
+            if (!snapping && config.edgeDock) snapBar();
+          }
+        } else {
+          idleTicks = 0;
+          lastBounds = cur;
+        }
+      }, 25);
     });
     bar.setBounds(layout.place(primary().workArea, null));
     if (process.platform === "win32")

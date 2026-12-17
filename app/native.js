@@ -72,12 +72,16 @@ function quartz() {
   const idle = lib.func(
     "double CGEventSourceSecondsSinceLastEventType(int, uint32_t)",
   );
+  const buttonState = lib.func(
+    "bool CGEventSourceButtonState(int stateID, uint32_t button)",
+  );
   const emit = (e) => {
     post(0, e);
     release(e);
   };
   return {
     typing: () => idle(1, 10) < 0.032,
+    mouseDown: () => !!buttonState(1, 0),
     move: (p) => emit(mouse(null, 5, p, 0)),
     click(p, button, count) {
       const right = button === "right";
@@ -133,6 +137,7 @@ function windows() {
     active,
     focus,
     typing: () => windowsTyping(held),
+    mouseDown: () => held(1) < 0,
     enterHeld: () => held(13) < 0,
     waitForApprovalRelease: (options) => waitForApprovalRelease(held, options),
     waitForEnterRelease: (options) => waitForEnterRelease(held, options),

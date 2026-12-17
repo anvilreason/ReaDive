@@ -94,8 +94,14 @@ function syncDock(immediate = false) {
   }, 2600);
 }
 const measure = document.createElement("canvas").getContext("2d");
+function dockedDimensions() {
+  if (dockPos === "edge-left" || dockPos === "edge-right")
+    return { width: 26, height: 104 };
+  if (dockPos.startsWith("corner-")) return { width: 78, height: 78 };
+  return { width: 104, height: 26 };
+}
 function wantedWidth() {
-  if (docked && canDock()) return 42;
+  if (docked && canDock()) return dockedDimensions().width;
   if (!$("sheet").hidden || !$("settings").hidden) return 352;
   if (mode === "idle" && (!hint || input.value))
     return over || input.value ? 320 : 240;
@@ -117,10 +123,16 @@ function resize(width, height) {
   sky.send("resize", width, height);
 }
 function fit() {
+  const isDocked = docked && canDock();
   const width = wantedWidth();
   panel.style.width = width + "px";
-  const height = panel.offsetHeight;
+  const height = isDocked ? dockedDimensions().height : panel.offsetHeight;
   if (!height) return;
+  if (isDocked) {
+    clearTimeout(shrink);
+    resize(width, height);
+    return;
+  }
   resize(Math.max(width, size.width), Math.max(height, size.height));
   clearTimeout(shrink);
   shrink = setTimeout(() => resize(width, panel.offsetHeight || height), 430);
@@ -620,6 +632,10 @@ sky.on("ui", async (name, data) => {
       break;
     case "dockPos":
       applyDockPos(data);
+      // Right after dropping on an edge/corner while edgeDock is ON, morph quickly
+      // once the pointer leaves so horizontal / vertical / L-corner shape is immediately clear.
+      if (docked) fit();
+      else syncDock();
       break;
     case "focus":
       if ($("settings").hidden) input.focus();
