@@ -216,19 +216,27 @@ h1 {
   align-items: center;
   bottom: 24px;
   display: flex;
-  gap: 22px;
+  gap: 14px;
   left: 20px;
   position: absolute;
   right: 28px;
 }
 .foot .gap {
   flex: 1;
+  min-width: 0;
+}
+.foot > * {
+  flex: none;
 }
 .foot .btn {
   box-shadow: 0 10px 26px -10px var(--color-glow);
   font-size: var(--size-body);
   min-height: 42px;
-  padding: 8px 22px;
+  padding: 8px 20px;
+  white-space: nowrap;
+}
+.foot .link {
+  white-space: nowrap;
 }
 .foot .btn:disabled {
   box-shadow: none;
@@ -252,7 +260,7 @@ h1 {
   color: var(--color-on-light);
 }
 .stage {
-  bottom: 180px;
+  bottom: 200px;
   display: grid;
   left: 72px;
   place-items: center;
@@ -415,7 +423,7 @@ h1 {
   gap: 12px;
   left: 72px;
   overflow-y: auto;
-  padding-right: 4px;
+  padding: 2px 4px 2px 0;
   position: absolute;
   right: 40px;
   top: 162px;
@@ -423,8 +431,9 @@ h1 {
 .choice-two {
   display: grid;
   gap: 16px;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   left: 72px;
+  overflow-y: auto;
   position: absolute;
   right: 40px;
   top: 186px;
@@ -439,8 +448,9 @@ h1 {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  min-height: 220px;
-  padding: 24px 24px 22px;
+  min-height: 200px;
+  min-width: 0;
+  padding: 22px 22px 20px;
   text-align: left;
   transition:
     background var(--motion-quick),
@@ -452,7 +462,7 @@ h1 {
   box-shadow:
     inset 0 0 0 1px color-mix(in srgb, var(--color-ice) 45%, transparent),
     0 18px 40px -14px rgba(0, 0, 0, 0.55);
-  transform: translateY(-2px);
+  transform: none;
 }
 .choice-card .choice-badge {
   align-items: center;
@@ -497,7 +507,7 @@ h1 {
 .ai-grid {
   display: grid;
   gap: 10px;
-  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
 }
 .ai-tile {
   background: color-mix(in srgb, var(--color-surface-solid) 78%, transparent);
@@ -505,9 +515,10 @@ h1 {
   box-shadow: inset 0 0 0 1px var(--color-line);
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  min-height: 78px;
-  padding: 10px 11px 9px;
+  gap: 6px;
+  min-height: 0;
+  min-width: 0;
+  padding: 10px 11px 11px;
   position: relative;
   text-align: left;
   transition:
@@ -519,8 +530,8 @@ h1 {
   background: color-mix(in srgb, var(--color-surface-solid) 92%, var(--color-sky) 8%);
   box-shadow:
     inset 0 0 0 1.5px var(--color-ice),
-    0 18px 34px -16px var(--color-shadow);
-  transform: translateY(-2px);
+    0 10px 22px -16px var(--color-shadow);
+  transform: none;
 }
 .ai-tile.featured {
   background: linear-gradient(
@@ -534,6 +545,7 @@ h1 {
   align-items: center;
   display: flex;
   gap: 8px;
+  min-width: 0;
 }
 .ai-dot {
   align-items: center;
@@ -549,10 +561,15 @@ h1 {
   width: 24px;
 }
 .ai-tile strong {
-  font-size: 14.5px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  display: -webkit-box;
+  font-size: 14px;
   font-weight: 650;
   letter-spacing: -0.015em;
-  line-height: 1.2;
+  line-height: 1.25;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 .ai-tag {
   background: color-mix(in srgb, var(--color-ice) 18%, transparent);
@@ -574,10 +591,14 @@ h1 {
   color: #ddd6fe;
 }
 .ai-tile small {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
   color: var(--color-text-2);
-  display: block;
+  display: -webkit-box;
   font-size: 11.5px;
   line-height: 1.35;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 .ai-extras {
   display: grid;
@@ -621,7 +642,23 @@ h1 {
   overflow: auto;
   padding: 10px 12px;
   user-select: text;
-  white-space: pre;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.card.mcp-card {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 16px;
+}
+.card.mcp-card .mcp-code {
+  flex: 1 1 auto;
+  margin-bottom: 0;
+  max-height: none;
+  min-height: 60px;
+}
+.card > .from:first-child {
+  border-top: 0;
+  padding-top: 8px;
 }
 .way:hover {
   box-shadow:
@@ -696,11 +733,120 @@ h1 {
   box-shadow: inset 0 0 0 1px var(--color-line);
   bottom: 86px;
   left: 72px;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 10px 24px;
   position: absolute;
   right: 40px;
   top: 176px;
+}
+.card .ln > div {
+  flex: 1 1 auto;
+}
+.card .ln .r {
+  max-width: 60%;
+}
+.pref-card {
+  padding: 8px 22px 14px;
+}
+.card .mds .md {
+  margin: 0;
+  width: 100%;
+}
+.pref-card .caps {
+  margin-top: 10px;
+}
+.pref-card .tip {
+  margin-top: 10px;
+}
+.pref-label {
+  color: var(--color-text-2);
+  font-size: var(--size-caption);
+  font-weight: 600;
+  margin: 14px 0 8px;
+}
+.pref-card .area {
+  height: 84px;
+}
+.pref-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.pref-actions .btn {
+  min-height: 32px;
+  padding: 5px 14px;
+  white-space: nowrap;
+}
+.lang-select {
+  appearance: auto;
+  max-width: 220px;
+  min-width: 150px;
+}
+/* More preferences: two compact columns that fit the smallest window */
+.pref-panel {
+  align-items: start;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  left: 72px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  position: absolute;
+  right: 40px;
+  top: 176px;
+}
+.pref-col {
+  background: color-mix(in srgb, var(--color-surface-solid) 80%, transparent);
+  border-radius: var(--radius-sheet);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  min-width: 0;
+  overflow: hidden;
+  padding: 4px 18px;
+}
+.pref-col .ln {
+  padding: 10px 0;
+}
+.pref-col button.ln {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.pref-col .ln > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pref-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 0 12px;
+}
+.pref-stack small {
+  color: var(--color-text-2);
+  display: block;
+  font-size: var(--size-caption);
+}
+.pref-stack .seg {
+  align-self: flex-start;
+}
+.pref-stack + .ln::before {
+  background: var(--color-line);
+  content: "";
+  height: 1px;
+  inset: -1px 0 auto;
+  position: absolute;
+}
+.instruct-card {
+  display: flex;
+  flex-direction: column;
+  padding: 14px;
+}
+.instruct-card .area {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 80px;
 }
 .card .ln {
   font-size: var(--size-body);
@@ -933,61 +1079,76 @@ h1 {
 
 /* Main App Home Dashboard */
 .home-grid {
+  align-content: start;
   display: grid;
-  gap: 12px;
-  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   left: 72px;
+  overflow-y: auto;
+  padding: 1px;
   position: absolute;
   right: 40px;
   top: 174px;
 }
 .home-tile {
-  align-items: flex-start;
+  align-items: stretch;
   background: color-mix(in srgb, var(--color-surface-solid) 78%, transparent);
   border-radius: var(--radius-card);
   box-shadow: inset 0 0 0 1px var(--color-line);
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  min-height: 124px;
-  padding: 16px 18px;
+  gap: 4px;
+  min-width: 0;
+  padding: 11px 16px 12px;
   text-align: left;
-  transition:
-    background var(--motion-quick),
-    transform var(--motion-quick) var(--ease-out);
+  transition: background var(--motion-quick);
 }
 .home-tile:hover {
   background: color-mix(in srgb, var(--color-surface-solid) 94%, var(--color-ice) 6%);
-  transform: translateY(-1px);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ice) 45%, transparent);
 }
 .home-tile .top-row {
   align-items: center;
   display: flex;
+  gap: 10px;
   justify-content: space-between;
+  min-width: 0;
   width: 100%;
 }
 .home-tile .kicker {
   color: var(--color-text-2);
   font-size: var(--size-caption);
   font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .home-tile b {
-  font-size: var(--size-lead);
+  font-size: var(--size-body);
   font-weight: 640;
   line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .home-tile small {
   color: var(--color-text-2);
   font-size: var(--size-caption);
-  line-height: 1.4;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .home-pill {
   background: var(--color-fill);
   border-radius: var(--radius-pill);
   color: var(--color-text);
+  flex: none;
   font-size: 12px;
   font-weight: 600;
   padding: 2px 9px;
+  white-space: nowrap;
 }
 .home-pill.ok {
   background: color-mix(in srgb, var(--color-ok) 22%, transparent);

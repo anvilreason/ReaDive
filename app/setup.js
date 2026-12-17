@@ -45,6 +45,11 @@ const heights = {
   shortcut: 0.7,
   practice: 0.78,
   home: 0.85,
+  hotkey: 0.85,
+  askmode: 0.85,
+  voiceset: 0.85,
+  prefs: 0.85,
+  instruct: 0.85,
   ready: 1,
 };
 const path = () => [
@@ -74,6 +79,11 @@ const place = {
   key: "apiList",
   server: "apiList",
   mcp: "agentList",
+  hotkey: "home",
+  askmode: "home",
+  voiceset: "home",
+  prefs: "home",
+  instruct: "prefs",
 };
 const at = (name) => path().indexOf(place[place[name] || name] || place[name] || name);
 const railIndex = (name) => {
@@ -222,7 +232,35 @@ function show(...nodes) {
   wave?.stop();
   wave = null;
   view.replaceChildren(...nodes.filter(Boolean));
+  fitLayout();
+  requestAnimationFrame(fitLayout);
 }
+// Content panels always start below the (possibly wrapped) heading and end
+// above the footer, so nothing overlaps or gets pushed out of the window.
+const PANELS = ".card, .ai-grid-wrap, .home-grid, .choice-two, .pref-panel";
+function fitLayout() {
+  const win = $("win");
+  const H = win.clientHeight || window.innerHeight;
+  const heading = view.querySelector(":scope > .copy.top");
+  const foot = view.querySelector(":scope > .foot");
+  const footTop = foot ? foot.offsetTop - 16 : H - 86;
+  for (const el of view.children) {
+    if (!el.matches(PANELS)) continue;
+    if (heading)
+      el.style.top =
+        Math.round(heading.offsetTop + heading.offsetHeight + 20) + "px";
+    el.style.bottom = "auto";
+    const room = Math.max(96, footTop - el.offsetTop);
+    if (el.matches(".fill")) {
+      el.style.height = room + "px";
+      el.style.maxHeight = "";
+    } else {
+      el.style.height = "";
+      el.style.maxHeight = room + "px";
+    }
+  }
+}
+window.addEventListener("resize", () => fitLayout());
 const line = (state, title, detail, right) => {
   const copyBox = words(title, detail);
   const node = h(
@@ -362,10 +400,16 @@ const screens = {
         h("b", null, title),
         h("small", null, detail),
       );
+    const askNames = {
+      matters: "仅重要操作前询问",
+      all: "每一步都询问",
+      never: "从不询问",
+    };
+    const reviewMode = prefs.reviewMode || "matters";
     show(
       copy(
         "ReaDive 控制台",
-        "左侧魔术条滑动切换视图；顶部悬浮气泡框与控制台实时同步。",
+        `所有设置都在这里完成。需要时按 ${shortcutText} 开始语音操作，用完悬浮条会自动收起。`,
         true,
       ),
       h(
@@ -376,42 +420,432 @@ const screens = {
           activeAgent || prefs.configured ? "已连接" : "待配置",
           activeAgent || prefs.configured ? "ok" : "warn",
           providerLabel,
-          activeAgent
-            ? "已通过 MCP 接入当前模型，点击可切换 Agent 或 API Keys"
-            : "与顶部悬浮条同步一致，点击可切换模型或接入方式",
+          "切换 Agent 产品或模型 API Keys",
           () => go("ai"),
         ),
         tile(
-          "全局呼出快捷键",
+          "全局快捷键",
           shortcutReady ? "已生效" : "系统托管",
           shortcutReady ? "ok" : "warn",
           shortcutText,
-          "支持单按右侧 Option / Command、F1-F12 或任意组合键",
-          () => sky.invoke("setup", "openShortcut"),
+          "按一下开始录音，再按一下停止",
+          () => go("hotkey"),
         ),
         tile(
-          "语音识别引擎",
-          voiceReady ? "已就绪" : "已关闭",
+          "语音转文字",
+          voiceReady ? "已开启" : "已关闭",
           voiceReady ? "ok" : "warn",
-          prefs.hears === "ai"
-            ? "AI 实时语音通道"
-            : "离线 Whisper 中文引擎",
-          "支持背景降噪与正常音量识别，点击管理语音设置",
-          () => go("mic"),
+          prefs.hears === "ai" ? "AI 实时语音通道" : "离线 Whisper 引擎",
+          "开关语音与识别语言",
+          () => go("voiceset"),
+        ),
+        tile(
+          "操作前询问",
+          reviewMode === "never" ? "已关闭" : "已开启",
+          reviewMode === "never" ? "warn" : "ok",
+          askNames[reviewMode] || askNames.matters,
+          "移动、发送、购买、删除前确认",
+          () => go("askmode"),
         ),
         tile(
           "系统权限",
           allGranted ? "全部就绪" : "需要授权",
           allGranted ? "ok" : "warn",
-          allGranted ? "屏幕 · 辅助功能 · 麦克风已就绪" : "查看并开启系统权限",
-          "仅在你下达指令时看屏并协助点按，随时可接管暂停",
+          allGranted ? "屏幕 · 辅助功能 · 麦克风" : "查看并开启系统权限",
+          "仅在你下达指令时看屏和点按",
           () => go("access"),
         ),
+        tile(
+          "更多偏好",
+          "可选",
+          "",
+          "鼠标接管 · 开机启动 · 更新",
+          "自定义指令与其他偏好设置",
+          () => go("prefs"),
+        ),
+      ),
+      foot(primary("完成", () => sky.send("close"))),
+    );
+  },
+  hotkey() {
+    if (prefs.shortcutFixed) {
+      show(
+        copy(
+          "全局快捷键",
+          "你的桌面系统不允许应用设置快捷键，请在系统键盘设置里添加一个打开 ReaDive 的快捷键。",
+          true,
+        ),
+        foot(),
+      );
+      return;
+    }
+    const mac = prefs.platform === "darwin";
+    const current = prefs.shortcutKeys?.length ? prefs.shortcutKeys : [];
+    const box = caps(current.length ? current : ["未设置"]);
+    const status = tip(
+      mac
+        ? "推荐单按 Mac 键盘右侧的「右 ⌥ Option」或「右 ⌘ Command」，平时闲置且不与左手快捷键冲突；也支持 F1-F12 或任意双键组合。"
+        : "推荐 Ctrl / Alt 搭配字母或空格，也支持单按 F1-F12。",
+    );
+    const confirm = primary("确定", null, { disabled: true });
+    const record = btn("sec", "重新录入", null);
+    let pending = null;
+    let recordingKeys = false;
+    const held = new Set();
+    const peak = new Set();
+    let hadKey = false;
+    const MODS = {
+      MetaLeft: "LeftCommand",
+      MetaRight: "RightCommand",
+      ControlLeft: "LeftControl",
+      ControlRight: "RightControl",
+      AltLeft: "LeftOption",
+      AltRight: "RightOption",
+      ShiftLeft: "LeftShift",
+      ShiftRight: "RightShift",
+    };
+    const ORDER = Object.values(MODS);
+    const SIDED = {
+      LeftCommand: ["左 ⌘ Command", "左 ⌘"],
+      RightCommand: ["右 ⌘ Command", "右 ⌘"],
+      LeftControl: ["左 ⌃ Control", "左 ⌃"],
+      RightControl: ["右 ⌃ Control", "右 ⌃"],
+      LeftOption: ["左 ⌥ Option", "左 ⌥"],
+      RightOption: ["右 ⌥ Option", "右 ⌥"],
+      LeftShift: ["左 ⇧ Shift", "左 ⇧"],
+      RightShift: ["右 ⇧ Shift", "右 ⇧"],
+    };
+    const labelsOf = (value) => {
+      const parts = value.split("+");
+      if (parts.every((p) => SIDED[p]))
+        return parts.length === 1
+          ? [SIDED[parts[0]][0]]
+          : parts.map((p) => SIDED[p][1]);
+      const names = mac
+        ? { Command: "⌘", Control: "⌃", Alt: "⌥", Shift: "⇧" }
+        : { Control: "Ctrl" };
+      return parts.map((k) => names[k] || k);
+    };
+    const keyOf = ({ code }) => {
+      if (code === "Space") return "Space";
+      if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+      if (/^Digit\d$/.test(code)) return code.slice(5);
+      if (/^F(?:[1-9]|1\d|2[0-4])$/.test(code)) return code;
+      return { ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right", Enter: "Enter", Tab: "Tab" }[code];
+    };
+    const setPending = (value) => {
+      pending = value;
+      const shown = labelsOf(value);
+      box.replaceChildren(...shown.map((k) => h("b", null, k)));
+      status.className = "tip ok";
+      status.textContent = `已录入「${shown.join(" + ")}」，点「确定」生效${value.includes("Right") ? "（仅响应右侧按键）" : ""}。`;
+      confirm.disabled = false;
+    };
+    const warn = (text) => {
+      status.className = "tip warn";
+      status.textContent = text;
+    };
+    const onDown = (event) => {
+      if (!recordingKeys) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.code === "Escape") return stopRecord(true);
+      if (event.repeat) return;
+      const mod = MODS[event.code];
+      if (mod) {
+        if (!held.size) {
+          peak.clear();
+          hadKey = false;
+        }
+        held.add(mod);
+        peak.add(mod);
+        if (mac) setPending(ORDER.filter((m) => peak.has(m)).join("+"));
+        return;
+      }
+      hadKey = true;
+      const key = keyOf(event);
+      if (!key) return;
+      const mods = [
+        event.metaKey && (mac ? "Command" : "Super"),
+        event.ctrlKey && "Control",
+        event.altKey && "Alt",
+        event.shiftKey && "Shift",
+      ].filter(Boolean);
+      if (!mods.length && /^F\d+$/.test(key)) return setPending(key);
+      if (!mods.length)
+        return warn("单个普通按键会和打字冲突，请单按右侧修饰键、F1-F12，或用双键组合。");
+      if (mods.every((k) => k === "Shift"))
+        return warn("Shift 搭配字母会影响打字，请换 Control / Option / Command 组合。");
+      if (mods.includes("Super"))
+        return warn("系统保留了该修饰键，请换一个组合。");
+      setPending([...mods, key].join("+"));
+    };
+    const onUp = (event) => {
+      if (!recordingKeys) return;
+      const mod = MODS[event.code];
+      if (!mod) return;
+      held.delete(mod);
+      if (!held.size && !hadKey && peak.size && mac)
+        setPending(ORDER.filter((m) => peak.has(m)).join("+"));
+    };
+    const stopRecord = (cancelled) => {
+      if (!recordingKeys) return;
+      recordingKeys = false;
+      window.removeEventListener("keydown", onDown, true);
+      window.removeEventListener("keyup", onUp, true);
+      box.classList.remove("rec");
+      if (cancelled) {
+        sky.invoke("shortcut", "cancel").catch(() => {});
+        go("hotkey", "", { back: true });
+      }
+    };
+    const startRecord = async () => {
+      await sky.invoke("shortcut", "record").catch(() => {});
+      recordingKeys = true;
+      pending = null;
+      confirm.disabled = true;
+      box.classList.add("rec");
+      box.replaceChildren("请按下新的快捷键…");
+      window.addEventListener("keydown", onDown, true);
+      window.addEventListener("keyup", onUp, true);
+    };
+    record.onclick = startRecord;
+    box.onclick = startRecord;
+    box.style.cursor = "pointer";
+    confirm.onclick = async () => {
+      if (!pending) return;
+      confirm.disabled = true;
+      const result = await sky
+        .invoke("shortcut", "change", pending)
+        .catch(() => ({ error: "unsuitable" }));
+      if (!result?.error) {
+        stopRecord(false);
+        prefs = await sky.invoke("settings").catch(() => prefs);
+        go("hotkey", "", { back: true });
+        return;
+      }
+      await sky.invoke("shortcut", "record").catch(() => {});
+      pending = null;
+      warn(
+        result.error === "unsuitable"
+          ? "这个组合不可用，请单按右侧修饰键、F1-F12 或换个组合。"
+          : "已有其他应用占用了这个快捷键，请换一个。",
+      );
+    };
+    const quick = h(
+      ".chips",
+      null,
+      ...(mac
+        ? [["右 ⌥ Option（推荐）", "RightOption"], ["右 ⌘ Command", "RightCommand"], ["⌥ Space", "Alt+Space"]]
+        : [["Ctrl + Space", "Control+Space"], ["Alt + Space", "Alt+Space"], ["F8", "F8"]]
+      ).map(([text, value]) =>
+        h(
+          "button",
+          {
+            type: "button",
+            onclick: async () => {
+              if (!recordingKeys) await startRecord();
+              setPending(value);
+            },
+          },
+          text,
+        ),
+      ),
+    );
+    const mine = token;
+    const cleanup = new MutationObserver(() => {
+      if (mine !== token) {
+        if (recordingKeys) {
+          recordingKeys = false;
+          window.removeEventListener("keydown", onDown, true);
+          window.removeEventListener("keyup", onUp, true);
+          sky.invoke("shortcut", "cancel").catch(() => {});
+        }
+        cleanup.disconnect();
+      }
+    });
+    cleanup.observe(view, { childList: true });
+    show(
+      copy(
+        "全局快捷键",
+        current.length === 1
+          ? `按下 ${current[0]} 开始录音，再按一次停止。`
+          : current.length
+            ? `同时按下 ${current.join(" + ")} 开始录音，再按一次停止。`
+            : "设置一个快捷键，随时开始语音操作。",
+        true,
+      ),
+      h(".card.pref-card.in.d2", null, box, quick, status),
+      foot(record, confirm),
+    );
+  },
+  askmode() {
+    const note = tip("", "");
+    const paint = (mode) => {
+      note.className = "tip" + (mode === "never" ? " warn" : "");
+      note.textContent =
+        mode === "never"
+          ? "误点可能会发送、购买或删除内容。你仍可随时按 Esc、快捷键或移动鼠标停止。"
+          : "你随时可以按 Esc、快捷键或移动鼠标停止。";
+    };
+    paint(prefs.reviewMode);
+    show(
+      copy("操作前询问", "选择 ReaDive 在执行操作前，什么时候需要你确认。", true),
+      h(
+        ".card.pref-card.in.d2",
+        null,
+        choices(
+          "操作前询问",
+          [
+            { value: "matters", title: "仅重要操作", detail: "移动、发送、购买、删除或录屏前询问", badge: "推荐" },
+            { value: "all", title: "每一次点按和输入", detail: "更慢，每一步都需要你批准" },
+            { value: "never", title: "从不询问", detail: "ReaDive 直接执行，不再确认" },
+          ],
+          prefs.reviewMode,
+          async (mode) => {
+            prefs = await sky.invoke("set", "reviewMode", mode);
+            paint(mode);
+          },
+        ),
+        note,
+      ),
+      foot(primary("完成", () => go("home", "", { back: true }))),
+    );
+  },
+  voiceset() {
+    const langs = prefs.languages || [];
+    const select = h(
+      "select.find.lang-select",
+      { "aria-label": "识别语言" },
+      h("option", { value: "auto" }, "自动识别"),
+      ...langs.map((l) =>
+        h("option", { value: l.id }, l.native || l.label || l.id),
+      ),
+    );
+    select.value = prefs.language || "auto";
+    select.onchange = async () => {
+      prefs = await sky.invoke("set", "language", select.value).catch(() => prefs);
+    };
+    show(
+      copy(
+        "语音转文字",
+        prefs.hears === "ai"
+          ? "当前模型会直接听你说话。"
+          : "语音在这台电脑上离线转成文字，声音不会被保存或上传。",
+        true,
+      ),
+      h(
+        ".card.pref-card.in.d2",
+        null,
+        toggles(
+          "语音",
+          prefs.voice ? "用说话代替打字" : "已关闭，仍可打字",
+          prefs.voice,
+          async (on) => {
+            prefs = await sky.invoke("set", "voice", on);
+          },
+        ),
+        row("识别语言", "说话时使用的语言", select),
       ),
       foot(
-        btn("sec", "悬浮条设置", () => sky.invoke("setup", "openBarSettings")),
-        primary("唤出顶部悬浮条", () => sky.invoke("setup", "showBar")),
+        link("麦克风权限与试音", () => go("mic")),
+        primary("完成", () => go("home", "", { back: true })),
       ),
+    );
+  },
+  prefs() {
+    const updateRow = opens("检查更新", "当前版本", null, {
+      value: "ReaDive " + (prefs.version || ""),
+    });
+    updateRow.onclick = async () => {
+      const value = updateRow.querySelector(".r");
+      value.firstChild.textContent = "正在检查…";
+      try {
+        await sky.invoke("checkUpdates");
+        value.firstChild.textContent = "已检查";
+      } catch {
+        value.firstChild.textContent = "稍后再试";
+      }
+    };
+    const pointer = h(
+      ".pref-stack",
+      null,
+      words("移动鼠标时暂停", "鼠标滑动超过阈值即接管"),
+      segments(
+        "移动鼠标时暂停",
+        [
+          ["sensitive", "灵敏"],
+          ["standard", "标准"],
+          ["controller", "宽松"],
+        ],
+        prefs.pointerMode,
+        async (mode) => {
+          prefs = await sky.invoke("set", "pointerMode", mode);
+        },
+      ),
+    );
+    show(
+      copy("更多偏好", "鼠标接管、开机启动、自动更新与自定义指令。", true),
+      h(
+        ".pref-panel.in.d2",
+        null,
+        h(
+          ".pref-col",
+          null,
+          pointer,
+          toggles("慢速鼠标", "放慢操作，方便看清", prefs.slow, async (on) => {
+            prefs = await sky.invoke("set", "slow", on);
+          }),
+          prefs.controlNames &&
+            toggles(
+              "共享按钮名称",
+              "帮助模型找到按钮",
+              prefs.shareControls,
+              async (on) => {
+                prefs = await sky.invoke("set", "shareControls", on);
+              },
+            ),
+        ),
+        h(
+          ".pref-col",
+          null,
+          prefs.startAtLoginAvailable &&
+            toggles("开机时启动", "登录后在后台待命", prefs.startAtLogin, async (on) => {
+              prefs = await sky.invoke("startAtLogin", on);
+            }),
+          prefs.packaged &&
+            toggles("自动检查更新", "每天检查一次", prefs.automaticUpdates, async (on) => {
+              prefs = await sky.invoke("set", "automaticUpdates", on);
+            }),
+          prefs.packaged && updateRow,
+          opens("自定义指令", prefs.preferences ? "已设置" : "未设置", () => go("instruct")),
+          opens("重新运行引导", "", () => go("welcome")),
+        ),
+      ),
+      foot(primary("完成", () => go("home", "", { back: true }))),
+    );
+  },
+  instruct() {
+    const area = h("textarea.area", {
+      "aria-label": "自定义指令",
+      placeholder: "例如：回复尽量简短；表格优先用中文。",
+      maxlength: 3000,
+      dir: "auto",
+    });
+    area.value = prefs.preferences || "";
+    const save = primary("保存", async () => {
+      save.disabled = true;
+      try {
+        prefs = await sky.invoke("set", "preferences", area.value);
+        go("prefs", "", { back: true });
+      } finally {
+        save.disabled = false;
+      }
+    });
+    show(
+      copy("自定义指令", "告诉 ReaDive 你希望它怎么配合你。会随请求发送给模型，不要填写密码。", true),
+      h(".card.fill.pref-card.instruct-card.in.d2", null, area),
+      foot(save),
     );
   },
   welcome() {
@@ -586,16 +1020,16 @@ const screens = {
       go("mcp");
     };
     const agentItems = [
-      { title: "Codex（ChatGPT）", badge: "写入/复制", abbr: "CX", color: "linear-gradient(135deg,#2563eb,#4f46e5)", desc: "写入 ~/.codex 或复制 TOML", action: () => openMcp("codex") },
-      { title: "Claude（Claude Code）", badge: "写入/复制", abbr: "CC", color: "linear-gradient(135deg,#d97757,#b45309)", desc: "写入 ~/.claude.json 或复制", action: () => openMcp("claude-code") },
-      { title: "AntiGravity（Gemini）", badge: "写入/复制", abbr: "AG", color: "linear-gradient(135deg,#7c3aed,#2563eb)", desc: "写入 mcp_config.json 或复制", action: () => openMcp("antigravity") },
-      { title: "WorkBuddy", badge: "写入/复制", abbr: "WB", color: "linear-gradient(135deg,#0ea5e9,#0d9488)", desc: "写入 ~/.workbuddy 或复制", action: () => openMcp("workbuddy") },
-      { title: "Kimi", badge: "复制 MCP", abbr: "KM", color: "linear-gradient(135deg,#0f172a,#334155)", desc: "一键复制标准 MCP 配置", action: () => openMcp("kimi") },
-      { title: "DeepSeek", badge: "复制 MCP", abbr: "DS", color: "linear-gradient(135deg,#1d4ed8,#3b82f6)", desc: "一键复制标准 MCP 配置", action: () => openMcp("deepseek") },
-      { title: "通义千问", badge: "复制 MCP", abbr: "QW", color: "linear-gradient(135deg,#4f46e5,#7c3aed)", desc: "一键复制标准 MCP 配置", action: () => openMcp("qwen") },
-      { title: "智谱清言", badge: "复制 MCP", abbr: "ZP", color: "linear-gradient(135deg,#1e40af,#0284c7)", desc: "一键复制标准 MCP 配置", action: () => openMcp("zhipu") },
-      { title: "豆包", badge: "复制 MCP", abbr: "DB", color: "linear-gradient(135deg,#0891b2,#2563eb)", desc: "一键复制标准 MCP 配置", action: () => openMcp("doubao") },
-      { title: "小米 MiLM", badge: "复制 MCP", abbr: "MI", color: "linear-gradient(135deg,#ea580c,#f97316)", desc: "一键复制标准 MCP 配置", action: () => openMcp("xiaomi") },
+      { title: "Codex（ChatGPT）", badge: "写入/复制", abbr: "CX", color: "linear-gradient(135deg,#2563eb,#4f46e5)", desc: "一键写入或复制", action: () => openMcp("codex") },
+      { title: "Claude（Claude Code）", badge: "写入/复制", abbr: "CC", color: "linear-gradient(135deg,#d97757,#b45309)", desc: "一键写入或复制", action: () => openMcp("claude-code") },
+      { title: "AntiGravity（Gemini）", badge: "写入/复制", abbr: "AG", color: "linear-gradient(135deg,#7c3aed,#2563eb)", desc: "一键写入或复制", action: () => openMcp("antigravity") },
+      { title: "WorkBuddy", badge: "写入/复制", abbr: "WB", color: "linear-gradient(135deg,#0ea5e9,#0d9488)", desc: "一键写入或复制", action: () => openMcp("workbuddy") },
+      { title: "Kimi", badge: "复制 MCP", abbr: "KM", color: "linear-gradient(135deg,#0f172a,#334155)", desc: "复制 MCP 配置", action: () => openMcp("kimi") },
+      { title: "DeepSeek", badge: "复制 MCP", abbr: "DS", color: "linear-gradient(135deg,#1d4ed8,#3b82f6)", desc: "复制 MCP 配置", action: () => openMcp("deepseek") },
+      { title: "通义千问", badge: "复制 MCP", abbr: "QW", color: "linear-gradient(135deg,#4f46e5,#7c3aed)", desc: "复制 MCP 配置", action: () => openMcp("qwen") },
+      { title: "智谱清言", badge: "复制 MCP", abbr: "ZP", color: "linear-gradient(135deg,#1e40af,#0284c7)", desc: "复制 MCP 配置", action: () => openMcp("zhipu") },
+      { title: "豆包", badge: "复制 MCP", abbr: "DB", color: "linear-gradient(135deg,#0891b2,#2563eb)", desc: "复制 MCP 配置", action: () => openMcp("doubao") },
+      { title: "小米 MiLM", badge: "复制 MCP", abbr: "MI", color: "linear-gradient(135deg,#ea580c,#f97316)", desc: "复制 MCP 配置", action: () => openMcp("xiaomi") },
     ];
     const tile = (item) =>
       h(
@@ -605,9 +1039,9 @@ const screens = {
           ".ai-tile-head",
           null,
           h("span.ai-dot", { style: "background:" + item.color }, item.abbr),
-          h("strong", null, item.title),
           h("em.ai-tag.mcp", null, item.badge),
         ),
+        h("strong", { title: item.title }, item.title),
         h("small", null, item.desc),
       );
     show(
@@ -630,16 +1064,16 @@ const screens = {
       go("key");
     };
     const providerItems = [
-      { title: "Codex（ChatGPT）", badge: "API", abbr: "CX", color: "linear-gradient(135deg,#2563eb,#4f46e5)", desc: "OpenAI API Key（sk-...）", action: () => openKey("OpenAI") },
-      { title: "Claude（Claude Code）", badge: "API", abbr: "CL", color: "linear-gradient(135deg,#d97757,#9a3412)", desc: "Claude 专属 API Key", action: () => openPreset("claude") },
-      { title: "AntiGravity（Gemini）", badge: "API", abbr: "GM", color: "linear-gradient(135deg,#0284c7,#2563eb)", desc: "Google Gemini Key（AIza...）", action: () => openKey("Google") },
-      { title: "WorkBuddy", badge: "API", abbr: "WB", color: "linear-gradient(135deg,#0ea5e9,#0d9488)", desc: "WorkBuddy / 混元 API Key", action: () => openPreset("workbuddy") },
-      { title: "Kimi", badge: "API", abbr: "KM", color: "linear-gradient(135deg,#0f172a,#334155)", desc: "月之暗面 API Key", action: () => openPreset("kimi") },
-      { title: "DeepSeek", badge: "API", abbr: "DS", color: "linear-gradient(135deg,#1d4ed8,#3b82f6)", desc: "DeepSeek 官方 API Key", action: () => openPreset("deepseek") },
-      { title: "通义千问", badge: "API", abbr: "QW", color: "linear-gradient(135deg,#4f46e5,#7c3aed)", desc: "阿里云百炼 API Key", action: () => openPreset("qwen") },
-      { title: "智谱清言", badge: "API", abbr: "ZP", color: "linear-gradient(135deg,#1e40af,#0284c7)", desc: "智谱 API Key（ID.Secret）", action: () => openPreset("zhipu") },
-      { title: "豆包", badge: "API", abbr: "DB", color: "linear-gradient(135deg,#0891b2,#2563eb)", desc: "火山方舟 API Key（UUID）", action: () => openPreset("doubao") },
-      { title: "小米 MiLM", badge: "API", abbr: "MI", color: "linear-gradient(135deg,#ea580c,#f97316)", desc: "小米开放平台 API Key", action: () => openPreset("xiaomi") },
+      { title: "Codex（ChatGPT）", badge: "API", abbr: "CX", color: "linear-gradient(135deg,#2563eb,#4f46e5)", desc: "sk- 开头的密钥", action: () => openKey("OpenAI") },
+      { title: "Claude（Claude Code）", badge: "API", abbr: "CL", color: "linear-gradient(135deg,#d97757,#9a3412)", desc: "Claude 专属密钥", action: () => openPreset("claude") },
+      { title: "AntiGravity（Gemini）", badge: "API", abbr: "GM", color: "linear-gradient(135deg,#0284c7,#2563eb)", desc: "AIza 开头的密钥", action: () => openKey("Google") },
+      { title: "WorkBuddy", badge: "API", abbr: "WB", color: "linear-gradient(135deg,#0ea5e9,#0d9488)", desc: "腾讯混元密钥", action: () => openPreset("workbuddy") },
+      { title: "Kimi", badge: "API", abbr: "KM", color: "linear-gradient(135deg,#0f172a,#334155)", desc: "月之暗面密钥", action: () => openPreset("kimi") },
+      { title: "DeepSeek", badge: "API", abbr: "DS", color: "linear-gradient(135deg,#1d4ed8,#3b82f6)", desc: "DeepSeek 官方密钥", action: () => openPreset("deepseek") },
+      { title: "通义千问", badge: "API", abbr: "QW", color: "linear-gradient(135deg,#4f46e5,#7c3aed)", desc: "阿里云百炼密钥", action: () => openPreset("qwen") },
+      { title: "智谱清言", badge: "API", abbr: "ZP", color: "linear-gradient(135deg,#1e40af,#0284c7)", desc: "智谱开放平台密钥", action: () => openPreset("zhipu") },
+      { title: "豆包", badge: "API", abbr: "DB", color: "linear-gradient(135deg,#0891b2,#2563eb)", desc: "火山方舟密钥", action: () => openPreset("doubao") },
+      { title: "小米 MiLM", badge: "API", abbr: "MI", color: "linear-gradient(135deg,#ea580c,#f97316)", desc: "小米开放平台密钥", action: () => openPreset("xiaomi") },
     ];
     const tile = (item) =>
       h(
@@ -649,9 +1083,9 @@ const screens = {
           ".ai-tile-head",
           null,
           h("span.ai-dot", { style: "background:" + item.color }, item.abbr),
-          h("strong", null, item.title),
           h("em.ai-tag.cn", null, item.badge),
         ),
+        h("strong", { title: item.title }, item.title),
         h("small", null, item.desc),
       );
     show(
@@ -735,39 +1169,13 @@ const screens = {
     const statusLine = line("go", "正在读取本机 MCP 配置…", "");
     const codeBox = h("pre.mcp-code", null, "Loading…");
     const copyBtn = btn("sec", "一键复制 MCP 配置", null);
-    const mainBtn = primary(
-      infoMeta.action ? `一键写入 ${infoMeta.label}` : "完成",
-      null,
-    );
-    const switcher = h(
-      ".chips",
-      null,
-      ...Object.entries(meta).map(([k, v]) =>
-        h(
-          "button",
-          {
-            type: "button",
-            onclick: () => {
-              selectedMcpClient = k;
-              go("mcp");
-            },
-          },
-          v.label,
-        ),
-      ),
-    );
+    const mainBtn = primary(infoMeta.action ? "一键写入" : "完成", null);
     show(
       copy(infoMeta.title, infoMeta.sub, true),
-      h(
-        ".card.in.d2",
-        null,
-        h(".from", null, "切换接入对象（均支持直接复制配置）：", switcher),
-        statusLine,
-        codeBox,
-      ),
+      h(".card.fill.mcp-card.in.d2", null, statusLine, codeBox),
       foot(
         currentKey === "codex"
-          ? link("直接登录 ChatGPT 账号 →", () => go("chatgpt"))
+          ? link("登录 ChatGPT 账号", () => go("chatgpt"))
           : null,
         copyBtn,
         mainBtn,
@@ -841,7 +1249,7 @@ const screens = {
           `${infoMeta.label} MCP 已就绪`,
           `已写入 ${targetPath}（保留原有配置），重启 ${infoMeta.label} 后即可直接使用。`,
         );
-        mainBtn.textContent = "更新写入并完成";
+        mainBtn.textContent = "更新写入";
         mainBtn.onclick = async () => {
           mainBtn.disabled = true;
           try {
@@ -855,7 +1263,7 @@ const screens = {
           `支持一键写入或手动复制给 ${infoMeta.label}`,
           `配置文件：${targetPath}（仅新增 readive，不覆盖原有配置）。`,
         );
-        mainBtn.textContent = `一键写入 ${infoMeta.label}`;
+        mainBtn.textContent = "一键写入";
         mainBtn.onclick = async () => {
           mainBtn.disabled = true;
           mainBtn.textContent = "写入中…";
@@ -1453,7 +1861,7 @@ const screens = {
       if (focusField) key.focus();
     };
     const presetBar =
-      presetList.length > 0
+      presetList.length > 0 && !selectedPresetId
         ? h(
             ".from",
             null,
@@ -1481,7 +1889,7 @@ const screens = {
         : null;
     const portalBtn =
       activePreset?.keyUrl &&
-      btn("sec", `登录 ${activePreset.shortName} 获取 Key →`, () =>
+      btn("sec", `获取 ${activePreset.shortName} Key`, () =>
         sky.invoke("getKey", activePreset.id),
       );
     show(
@@ -1616,7 +2024,7 @@ const screens = {
         : tr("Press {keys} together.", { keys: spelled(keys) });
     show(
       h(".keys.in", null, ...caps),
-      copy(tr("Call it from anywhere"), promptLine),
+      copy("一键开始语音操作", promptLine),
       foot(link(tr("Skip"), after)),
     );
   },
@@ -1832,15 +2240,13 @@ async function pressed() {
   if (step !== "shortcut" || $("next")) return;
   const keys = [...view.querySelectorAll(".kc")];
   for (const key of keys) key.classList.add("down");
-  sky.invoke("setup", "showBar");
   await pause(220);
   for (const key of keys) key.classList.remove("down");
   if (step !== "shortcut" || $("next")) return;
-  view.querySelector("h1").textContent = tr("There it is");
-  $("sub").textContent = tr(
-    "Same keys to hide it. You can pick a different shortcut in Settings.",
-  );
-  announce(tr("There it is"));
+  view.querySelector("h1").textContent = "快捷键已生效";
+  $("sub").textContent =
+    "以后按它开始语音操作，再按一次停止。想换按键可以在控制台的「全局快捷键」里修改。";
+  announce("快捷键已生效");
   const next = primary(tr("Continue"), after);
   view.querySelector(".foot").lastChild.replaceWith(next);
 }

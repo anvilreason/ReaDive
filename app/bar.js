@@ -50,16 +50,9 @@ function applyDockPos(pos) {
   panel.classList.add(dockPos);
 }
 function canDock() {
-  return (
-    !dragging &&
-    !over &&
-    !busy &&
-    !voice &&
-    !input.value.trim() &&
-    $("settings").hidden &&
-    $("sheet").hidden &&
-    mode === "idle"
-  );
+  // The bar only appears while ReaDive is in use and hides itself when idle,
+  // so it never shrinks into a docked pill.
+  return false;
 }
 function syncDock(delayMs = 1800) {
   clearTimeout(dockTimer);

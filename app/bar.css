@@ -34,6 +34,19 @@
 #appBtn:active {
   transform: scale(0.95);
 }
+/* Focus rings stay inside the bar so nothing is drawn over its border. */
+#bar button:focus-visible,
+#bar input:focus-visible {
+  outline: 2px solid var(--color-ice);
+  outline-offset: -2px;
+}
+#appBtn:focus,
+#appBtn:focus-visible {
+  outline: none;
+}
+#appBtn:focus-visible img {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-ice) 85%, transparent);
+}
 .orb-dot {
   display: none;
 }

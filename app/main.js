@@ -233,6 +233,37 @@ function end(kind, data) {
   });
   // The practice in setup moves on when a request has worked.
   setup?.ended(kind);
+  // The floating bar only exists while ReaDive is in use. Once nothing is
+  // running or listening, let the result be read, then put it away.
+  if (!busy && !voice)
+    hideWhenIdle(
+      { reply: 9000, notice: 6000, paused: 5000, missed: 2500, note: 1800 }[
+        kind
+      ] ?? 1600,
+    );
+}
+let hideTimer;
+function cancelHide() {
+  clearTimeout(hideTimer);
+  hideTimer = null;
+}
+function hideWhenIdle(ms = 1600) {
+  cancelHide();
+  const check = () => {
+    hideTimer = null;
+    if (!bar || bar.isDestroyed() || !bar.isVisible()) return;
+    if (busy || voice || reviewing() || setup?.trial || numbers.active) return;
+    // Never yank it away while the pointer is resting on it.
+    const p = screen.getCursorScreenPoint();
+    const b = bar.getBounds();
+    if (p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height) {
+      hideTimer = setTimeout(check, 1200);
+      return;
+    }
+    ui("collapse");
+    bar.hide();
+  };
+  hideTimer = setTimeout(check, ms);
 }
 // Messages reach us translated. Keep the original to tell what went wrong.
 const originals = new Map();
@@ -595,7 +626,7 @@ handle("openLink", (address) => {
 });
 handle("openSetup", (step) => {
   ui("collapse");
-  return setup.open(step);
+  return setup.open(step === "main" ? "prefs" : step);
 });
 // Setup reports where it is. Once somebody reaches the practice, ReaDive is
 // ready to use, so closing the window there doesn't start it over next time.
@@ -625,30 +656,10 @@ handle("setup", async (action, value) => {
     return ui("listen");
   }
   if (action === "quiet") return setup.stopTrial();
-  if (action === "openShortcut") {
-    // Keep the App Console open & in place; surface the top floating bar directly
-    // to the Shortcut settings page without leaving the App.
-    await show();
-    ui("open", "shortcut");
-    return;
-  }
-  if (action === "openBarSettings") {
-    // Keep the App Console open & in place; open the floating bar Settings dropdown
-    // right above it (screenshot 2 behavior).
-    await show();
-    ui("open", "main");
-    return;
-  }
-  if (action === "showBar") {
-    // Summon the top floating bar cleanly WITHOUT closing the App window and
-    // WITHOUT automatically starting voice recognition.
-    if (bar && !bar.isDestroyed()) {
-      if (visibility) visibility.parked = false;
-      bar.showInactive();
-      if (mac) bar.moveTop();
-    }
-    return;
-  }
+  if (action === "openShortcut") return setup.open("hotkey");
+  if (action === "openBarSettings") return setup.open("prefs");
+  // The floating bar only appears while ReaDive is in use (via the shortcut).
+  if (action === "showBar") return;
   if (action === "finish") {
     const next = onboard(config);
     delete next.setupStep;
@@ -657,7 +668,7 @@ handle("setup", async (action, value) => {
     refreshSettings();
     // They’ve read enough for now. Mention update checks next time.
     updates.later = true;
-    return show();
+    return;
   }
 });
 // ChatGPT's own sign-in program. People who already have one keep it.
@@ -924,7 +935,8 @@ function position(size) {
 }
 // The icon, the shortcut and a second launch all lead here.
 function open() {
-  if (waylandOnly || config.onboarded) return show();
+  if (waylandOnly) return show();
+  if (config.onboarded) return setup.open("home");
   if (setup.active) return setup.returnToWindow();
   return setup.open(config.setupStep || "welcome");
 }
@@ -968,8 +980,15 @@ function choose(id) {
   if (id === "access") return setup.open("access");
   if (id === "mic") return openMicrophone();
   if (id === "show") return open();
+  // Every setting lives in the App window. The bar is only for using ReaDive.
+  if (id === "settings" && !waylandOnly && setup) return setup.open("prefs");
+  if (id === "listen" && bar && !bar.isDestroyed()) {
+    cancelHide();
+    bar.showInactive();
+    if (mac) bar.moveTop();
+    return ui("listen");
+  }
   show();
-  if (id === "listen") ui("listen");
   if (id === "settings") ui("open", "main");
 }
 async function show() {
@@ -1102,6 +1121,7 @@ function stop(message = "") {
   presence?.setToolTip("ReaDive");
   globalShortcut.unregister("Escape");
   ui("reset");
+  hideWhenIdle(900);
   if (message) problem(message);
 }
 function listeningTip() {
@@ -1988,6 +2008,7 @@ async function startListening(requested, automatic) {
     }
   }
   voice = true;
+  cancelHide();
   ui("busy", false);
   presence?.setToolTip(listeningTip());
   watchEscape();
@@ -2155,6 +2176,7 @@ async function run(input) {
   clearTimeout(idleTimer);
   const token = epoch;
   busy = true;
+  cancelHide();
   ui("busy", true);
   try {
     // Only grant a release window to Enter already held at submission.
@@ -2443,14 +2465,17 @@ else
     }
     const toggle = () => {
       if (!bar.isVisible() && setup?.pressed()) return;
-      // Global shortcut toggles Voice Recording / Running ON <-> OFF (never hides the bar!).
+      // The global shortcut starts and stops listening. The bar appears only
+      // while ReaDive is in use and tucks itself away right after.
       if (busy || voice) {
         live?.interrupt();
         guard.controller?.abort();
         stop();
         end("note", "已停止录音");
+        hideWhenIdle(700);
         return;
       }
+      cancelHide();
       if (!bar.isVisible()) {
         if (visibility) visibility.parked = false;
         bar.showInactive();
@@ -2466,7 +2491,7 @@ else
         refreshSettings();
         presence.refresh();
       });
-    presence = new Presence({ state: presenceState, choose, open: show, tr });
+    presence = new Presence({ state: presenceState, choose, open, tr });
     applyPresence();
     if (!waylandOnly) updates.schedule(config.automaticUpdates);
     // Clicking the ReaDive App icon in the Dock opens the main App console
@@ -2516,6 +2541,9 @@ else
         return setup.open(config.setupStep || "welcome");
       if (process.argv.includes("--settings") && !waylandOnly)
         return choose("settings");
+      // Launching ReaDive opens the App window. The floating bar stays hidden
+      // until the shortcut is pressed.
+      if (!waylandOnly && setup) return setup.open("home");
       visibility.showOnReady(show, voice);
     });
     bar.on("closed", () => {

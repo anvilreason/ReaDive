@@ -33,6 +33,8 @@ contextBridge.exposeInMainWorld("sky", {
         "getKey",
         "mcpSetup",
         "startAtLogin",
+        "shortcut",
+        "checkUpdates",
         "setup",
       ].includes(name)
     )

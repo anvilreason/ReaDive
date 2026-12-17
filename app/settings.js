@@ -1004,8 +1004,9 @@ function applyPrefs(next) {
   list()[at]?.focus({ preventScroll: true });
 }
 
+// Every setting now lives in the App window; the gear just opens it there.
 $("gear").onclick = () =>
-  $("settings").hidden ? openSettings() : closeSettings();
+  sky.invoke("openSetup", "prefs").catch(() => openSettings());
 sky
   .invoke("settings")
   .then(async (saved) => {

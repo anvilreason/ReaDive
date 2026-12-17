@@ -27,6 +27,11 @@ const steps = [
   "shortcut",
   "practice",
   "ready",
+  "hotkey",
+  "askmode",
+  "voiceset",
+  "prefs",
+  "instruct",
 ];
 const validStep = (step) =>
   typeof step === "string" &&
