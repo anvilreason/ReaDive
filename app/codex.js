@@ -3,7 +3,15 @@ const { createHash } = require("node:crypto");
 const { createInterface } = require("node:readline");
 const { homedir, tmpdir } = require("node:os");
 const { join, dirname, delimiter } = require("node:path");
-const { existsSync, realpathSync } = require("node:fs");
+const {
+  existsSync,
+  realpathSync,
+  mkdirSync,
+  symlinkSync,
+  copyFileSync,
+  writeFileSync,
+  lstatSync,
+} = require("node:fs");
 const { tool, validate, maxSteps, LocalCommands } = require("./commands");
 const { ready, transcribe } = require("./local-services");
 const { instructions } = require("./realtime");
@@ -45,11 +53,70 @@ function command() {
   );
 }
 
+// Build a clean isolated CODEX_HOME so ReaDive's desktop turns never inherit
+// bloated user MCP servers (which add 4-10s cold-start delay + 20k+ tool tokens
+// and can hijack desktop control) or shell hooks (~/.codex/hooks.json), while
+// seamlessly sharing the user's existing ~/.codex/auth.json ChatGPT login.
+function prepareCodexHome() {
+  try {
+    const home = homedir();
+    const srcDir = join(home, ".codex");
+    const cleanDir = join(home, ".readive", "codex-home");
+    mkdirSync(cleanDir, { recursive: true });
+    const srcAuth = join(srcDir, "auth.json");
+    const dstAuth = join(cleanDir, "auth.json");
+    if (existsSync(srcAuth)) {
+      let hasDst = false;
+      try {
+        lstatSync(dstAuth);
+        hasDst = true;
+      } catch {
+        hasDst = false;
+      }
+      if (!hasDst) {
+        try {
+          symlinkSync(srcAuth, dstAuth);
+        } catch {
+          try {
+            copyFileSync(srcAuth, dstAuth);
+          } catch {}
+        }
+      }
+    }
+    const srcCache = join(srcDir, "models_cache.json");
+    const dstCache = join(cleanDir, "models_cache.json");
+    if (existsSync(srcCache) && !existsSync(dstCache)) {
+      try {
+        copyFileSync(srcCache, dstCache);
+      } catch {}
+    }
+    const cleanConfig = [
+      'model_provider = "openai"',
+      'web_search = "disabled"',
+      "",
+      "[features]",
+      "shell_tool = false",
+      "apps = false",
+      "hooks = false",
+      "codex_hooks = false",
+      "",
+    ].join("\n");
+    writeFileSync(join(cleanDir, "config.toml"), cleanConfig, "utf8");
+    return cleanDir;
+  } catch {
+    return null;
+  }
+}
+
 class Server {
   constructor() {
     const [program, args] = command();
     const env = { ...process.env };
     takeProviderEnvironment(env);
+    if (!env.CODEX_HOME) {
+      const cleanHome = prepareCodexHome();
+      if (cleanHome) env.CODEX_HOME = cleanHome;
+    }
     this.child = spawn(
       program,
       [
@@ -185,6 +252,10 @@ class Subscription {
     this.modelSupportsAudio = false;
     this.localVoice = Boolean(this.localVoice);
     this.rate = this.localVoice ? 16000 : 24000;
+    this.thinking = false;
+    this.startingTurn = false;
+    this.earlyEvents = [];
+    this.turnTimer = null;
     this.server = new Transport();
     this.server.onError = (message) => this.fail(message);
     this.server.onEvent = (msg) => {
@@ -195,13 +266,13 @@ class Subscription {
     };
     this.speech = new Speech(
       () => {
-        // When using local Whisper, do NOT blindly interrupt an active task on
-        // raw sound onset (cough, side-talk, or background voice). Wait until
-        // transcription classifies whether it is a stop/command vs side-talk.
+        // When using local Whisper, do NOT interrupt or flash the UI on raw sound
+        // onset while a turn is actively thinking/running. Wait until transcription
+        // classifies whether it is a stop/command vs room noise.
         if (!this.localVoice) {
           this.interrupt();
           this.status("Listening…");
-        } else if (!this.turnId) {
+        } else if (!this.activeTurn) {
           this.status("Listening…");
         }
       },
@@ -290,6 +361,25 @@ class Subscription {
     if (this.closed) return;
     this.speech.push(bytes);
   }
+  get activeTurn() {
+    return Boolean(this.current || this.thinking);
+  }
+  clearTurnTimer() {
+    if (this.turnTimer) {
+      clearTimeout(this.turnTimer);
+      this.turnTimer = null;
+    }
+  }
+  resetTurnTimer(active) {
+    this.clearTurnTimer();
+    this.turnTimer = setTimeout(() => {
+      if (this.closed || this.current !== active || active.pending) return;
+      this.abort(active.id);
+      this.current = null;
+      this.thinking = false;
+      this.done("ChatGPT 响应超时，请再试一次。");
+    }, 45000);
+  }
   async ask(text, audio, pending) {
     if (this.closed) return;
     let g = this.generation;
@@ -302,7 +392,7 @@ class Subscription {
     await this.ready;
     if (this.closed || g !== this.generation) return;
     if (turnController) {
-      if (!this.turnId) this.status("Transcribing locally…");
+      if (!this.activeTurn) this.status("Transcribing locally…");
       text = await this.speech.transcript(
         audio,
         turnController.signal,
@@ -311,14 +401,14 @@ class Subscription {
       if (this.closed || g !== this.generation) return;
       this.voiceTurn = null;
       if (!text) {
-        if (this.turnId) return;
+        if (this.activeTurn) return;
         return noTranscript(this);
       }
       const intent = classifySpeech(text);
       if (intent.kind === "empty" || intent.kind === "chatter") {
         // Ignore room side-talk / fillers silently without disrupting the active task.
         // When idle, immediately return to continuous listening (never stuck in busy/paused).
-        if (!this.turnId) this.done("[SIDE_TALK]");
+        if (!this.activeTurn) this.done("[SIDE_TALK]");
         return;
       }
       if (intent.kind === "stop") {
@@ -327,7 +417,7 @@ class Subscription {
         return;
       }
       // Valid command or resume: now cleanly yield any previous active turn.
-      if (this.turnId) {
+      if (this.activeTurn) {
         this.interrupt();
         g = this.generation;
       }
@@ -362,39 +452,67 @@ class Subscription {
       if (this.closed || g !== this.generation) return;
       audio = null;
     }
+    this.thinking = true;
     this.arm();
     this.status("Looking…");
-    const url = await this.frame();
-    if (this.closed || g !== this.generation) return;
-    this.status("Thinking…");
-    const hint = this.observe && (await this.observe(url));
-    if (this.closed || g !== this.generation) return;
-    const input = [
-      { type: "image", url },
-      ...(hint ? [{ type: "text", text: hint, text_elements: [] }] : []),
-      audio
-        ? { type: "audio", url: audio }
-        : { type: "text", text, text_elements: [] },
-    ];
-    const { turn } = await this.server.request("turn/start", {
-      threadId: this.threadId,
-      input,
-      effort: "low",
-      ...(this.tier ? { serviceTierForTurn: this.tier } : {}),
-    });
-    if (g !== this.generation || this.closed) {
-      this.abort(turn.id);
-      return;
+    let url;
+    try {
+      url = await this.frame();
+      if (this.closed || g !== this.generation) return;
+      this.status("Thinking…");
+      const hint = this.observe && (await this.observe(url));
+      if (this.closed || g !== this.generation) return;
+      const input = [
+        { type: "image", url },
+        ...(hint ? [{ type: "text", text: hint, text_elements: [] }] : []),
+        audio
+          ? { type: "audio", url: audio }
+          : { type: "text", text, text_elements: [] },
+      ];
+      this.startingTurn = true;
+      this.earlyEvents = [];
+      let turn;
+      try {
+        ({ turn } = await this.server.request("turn/start", {
+          threadId: this.threadId,
+          input,
+          effort: "low",
+          ...(this.tier ? { serviceTierForTurn: this.tier } : {}),
+        }));
+      } finally {
+        this.startingTurn = false;
+      }
+      if (g !== this.generation || this.closed) {
+        this.earlyEvents = [];
+        this.abort(turn.id);
+        return;
+      }
+      const active = {
+        id: turn.id,
+        reply: "",
+        rounds: 0,
+        lastFrame: frameHash(url),
+        frameChanged: false,
+      };
+      this.current = active;
+      this.thinking = false;
+      this.resetTurnTimer(active);
+      const buffered = this.earlyEvents;
+      this.earlyEvents = [];
+      for (const ev of buffered) {
+        if (this.current !== active || this.closed) break;
+        await this.receive(ev);
+      }
+    } catch (e) {
+      if (g === this.generation) this.thinking = false;
+      throw e;
     }
-    this.current = {
-      id: turn.id,
-      reply: "",
-      rounds: 0,
-      lastFrame: frameHash(url),
-      frameChanged: false,
-    };
   }
   async receive({ id, method, params: p }) {
+    if (!this.current && this.startingTurn && p?.threadId === this.threadId) {
+      this.earlyEvents.push({ id, method, params: p });
+      return;
+    }
     const active = this.current;
     if (
       !active ||
@@ -406,6 +524,7 @@ class Subscription {
       return;
     }
     if (method === "item/tool/call") {
+      this.clearTurnTimer();
       if (active.pending || id == null || active.seen?.has(id))
         throw Error("Paused · Duplicate or overlapping tool request.");
       (active.seen ??= new Set()).add(id);
@@ -432,6 +551,7 @@ class Subscription {
             ],
           },
         });
+        this.resetTurnTimer(active);
         return;
       }
       active.pending = true;
@@ -480,19 +600,32 @@ class Subscription {
       active.frameChanged = Boolean(hash && active.lastFrame && !unchanged);
       active.lastFrame = hash;
       this.status("Checking…");
+      this.resetTurnTimer(active);
     }
-    if (method === "item/agentMessage/delta" && typeof p.delta === "string")
+    if (method === "item/agentMessage/delta" && typeof p.delta === "string") {
+      this.resetTurnTimer(active);
       this.status((active.reply += p.delta));
+    }
     if (
       method === "item/completed" &&
       p.item?.type === "agentMessage" &&
       typeof p.item.text === "string"
     )
       active.reply = p.item.text;
+    if (method === "turn/failed" || method === "error") {
+      this.clearTurnTimer();
+      this.current = null;
+      this.thinking = false;
+      throw Error(
+        p?.error?.message || p?.message || "ChatGPT request failed.",
+      );
+    }
     if (method === "turn/completed") {
+      this.clearTurnTimer();
       if (active.pending)
         throw Error("ChatGPT ended the turn during an action.");
       this.current = null;
+      this.thinking = false;
       if (p.turn?.status !== "completed")
         throw Error(p.turn?.error?.message || "ChatGPT request interrupted.");
       this.done(active.reply || "Done");
@@ -505,6 +638,10 @@ class Subscription {
   }
   interrupt() {
     this.generation++;
+    this.clearTurnTimer();
+    this.thinking = false;
+    this.startingTurn = false;
+    this.earlyEvents = [];
     this.voiceTurn?.abort();
     this.voiceTurn = null;
     this.speech.reset();
@@ -515,6 +652,10 @@ class Subscription {
   close() {
     this.closed = true;
     this.generation++;
+    this.clearTurnTimer();
+    this.thinking = false;
+    this.startingTurn = false;
+    this.earlyEvents = [];
     this.voiceTurn?.abort();
     this.voiceTurn = null;
     this.speech.reset();

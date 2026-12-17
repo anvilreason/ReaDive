@@ -109,6 +109,52 @@ test("always-on 4-edge magnetic snap pins strictly to top/bottom/left/right edge
   assert.equal(expanded.height, dockedPill.height);
 });
 
+test("Codex Subscription keeps activeTurn stable against background noise during Thinking", async () => {
+  const { Subscription } = require("../app/codex");
+  const statuses = [];
+  let doneCount = 0;
+  let missedCount = 0;
+  class FakeServer {
+    async account() { return true; }
+    async request(method) {
+      if (method === "model/list") {
+        return { data: [{ model: "gpt-6.1-terra", inputModalities: ["text", "image"] }] };
+      }
+      if (method === "thread/start") return { thread: { id: "th_1" } };
+      if (method === "turn/start") return { turn: { id: "turn_1" } };
+      return {};
+    }
+    send() {}
+    close() {}
+  }
+  const sub = new Subscription(
+    null,
+    {
+      localVoice: true,
+      model: "gpt-6.1-terra",
+      status: (s) => statuses.push(s),
+      frame: async () => "data:image/jpeg;base64,AAAA",
+      arm: () => {},
+      cancel: () => {},
+      done: () => doneCount++,
+      missed: () => missedCount++,
+      error: () => {},
+      act: async () => "ok",
+    },
+    FakeServer,
+  );
+  await sub.ready;
+  await sub.ask("帮我看一下屏幕");
+  assert.equal(sub.activeTurn, true);
+  const before = statuses.length;
+  // Simulate ambient room noise while Codex is Thinking: must NOT flash Listening…
+  sub.speech.onStart();
+  assert.equal(statuses.length, before);
+  assert.equal(doneCount, 0);
+  assert.equal(missedCount, 0);
+  sub.close();
+});
+
 test("speech front-end detects normal/soft voice and normalizes quiet PCM16 clips", () => {
   const { isLoud, normalizePcm16 } = require("../app/speech");
   const { setOption } = require("../app/options");
