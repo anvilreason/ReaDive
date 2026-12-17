@@ -320,88 +320,117 @@ const screens = {
       selectedKeyHint = serviceNameHint || null;
       go("key");
     };
-    const gridItems = [
+    const agentItems = [
       {
         title: "Codex",
-        badge: "账号直连",
+        badge: "登录",
         tagKind: "",
         abbr: "CX",
         color: "linear-gradient(135deg,#2563eb,#4f46e5)",
-        desc: "登录 ChatGPT / Codex 账号，或改填 OpenAI Key",
+        desc: "登录 ChatGPT 账号",
         featured: true,
         action: () => go("chatgpt"),
       },
       {
-        title: "Claude",
-        badge: "强视觉",
-        tagKind: "",
-        abbr: "CL",
-        color: "linear-gradient(135deg,#d97757,#b45309)",
-        desc: "OpenRouter 或兼容中转直连 Claude 视觉模型",
-        action: () => openPreset("claude"),
-      },
-      {
-        title: "AntiGravity",
-        badge: "MCP 联动",
+        title: "Claude Code",
+        badge: "Agent",
         tagKind: "mcp",
-        abbr: "AG",
-        color: "linear-gradient(135deg,#7c3aed,#2563eb)",
-        desc: "挂载 ReaDive MCP，成为 AntiGravity 的桌面手脚",
-        action: () => openMcp("antigravity"),
-      },
-      {
-        title: "Gemini",
-        badge: "Live 实时",
-        tagKind: "",
-        abbr: "GM",
-        color: "linear-gradient(135deg,#0284c7,#2563eb)",
-        desc: "支持 Gemini 4 Live 实时语音视觉流与免费 API",
-        action: () => openKey("Google"),
+        abbr: "CC",
+        color: "linear-gradient(135deg,#d97757,#b45309)",
+        desc: "接入 Claude Code 账号",
+        action: () => openMcp("claude-code"),
       },
       {
         title: "WorkBuddy",
-        badge: "一键 MCP",
+        badge: "Agent",
         tagKind: "mcp",
         abbr: "WB",
         color: "linear-gradient(135deg,#0ea5e9,#0d9488)",
-        desc: "一键写入腾讯 WorkBuddy MCP，对话直控电脑",
+        desc: "接入腾讯 WorkBuddy",
         action: () => openMcp("workbuddy"),
       },
       {
+        title: "AntiGravity",
+        badge: "Agent",
+        tagKind: "mcp",
+        abbr: "AG",
+        color: "linear-gradient(135deg,#7c3aed,#2563eb)",
+        desc: "接入 AntiGravity",
+        action: () => openMcp("antigravity"),
+      },
+    ];
+    const providerItems = [
+      {
+        title: "Claude",
+        badge: "API",
+        tagKind: "",
+        abbr: "CL",
+        color: "linear-gradient(135deg,#d97757,#9a3412)",
+        desc: "Claude 视觉模型",
+        action: () => openPreset("claude"),
+      },
+      {
+        title: "Gemini",
+        badge: "Live",
+        tagKind: "",
+        abbr: "GM",
+        color: "linear-gradient(135deg,#0284c7,#2563eb)",
+        desc: "Gemini 4 Live 实时",
+        action: () => openKey("Google"),
+      },
+      {
         title: "Kimi",
-        badge: "免翻墙",
+        badge: "直连",
         tagKind: "cn",
         abbr: "KM",
         color: "linear-gradient(135deg,#0f172a,#334155)",
-        desc: "月之暗面国内直连 · 推荐 kimi-k2.5 强视觉",
+        desc: "月之暗面 kimi-k2.5",
         action: () => openPreset("kimi"),
       },
       {
+        title: "DeepSeek",
+        badge: "直连",
+        tagKind: "cn",
+        abbr: "DS",
+        color: "linear-gradient(135deg,#1d4ed8,#3b82f6)",
+        desc: "DeepSeek 多模态",
+        action: () => openPreset("deepseek"),
+      },
+      {
         title: "通义千问",
-        badge: "免费额度",
+        badge: "直连",
         tagKind: "cn",
         abbr: "QW",
         color: "linear-gradient(135deg,#4f46e5,#7c3aed)",
-        desc: "阿里云百炼 Qwen3-VL 国内直连 · 新户送额度",
+        desc: "阿里云百炼 Qwen-VL",
         action: () => openPreset("qwen"),
       },
       {
         title: "智谱",
-        badge: "Flash 免费",
+        badge: "直连",
         tagKind: "cn",
         abbr: "ZP",
-        color: "linear-gradient(135deg,#1d4ed8,#0284c7)",
-        desc: "GLM-4.6V-Flash 视觉免费档，零成本直连体验",
+        color: "linear-gradient(135deg,#1e40af,#0284c7)",
+        desc: "GLM-4.6V 视觉模型",
         action: () => openPreset("zhipu"),
       },
       {
         title: "豆包",
-        badge: "国内高速",
+        badge: "直连",
         tagKind: "cn",
         abbr: "DB",
         color: "linear-gradient(135deg,#0891b2,#2563eb)",
-        desc: "字节火山方舟豆包视觉大模型，国内低延迟",
+        desc: "火山方舟豆包视觉",
         action: () => openPreset("doubao"),
+      },
+      {
+        title: "小米小爱",
+        badge: "直连",
+        tagKind: "cn",
+        abbr: "MI",
+        color: "linear-gradient(135deg,#ea580c,#f97316)",
+        desc: "小米 MiMo 开放平台",
+        action: () => openPreset("xiaomi"),
       },
     ];
     const tile = (item) =>
@@ -423,43 +452,17 @@ const screens = {
       );
     show(
       copy(
-        tr("Choose your AI"),
-        "9 大主流模型与智能体随心切换（国内免翻墙 / 本地 0 元 / MCP 联动均可随时更改）",
+        "选择你的 AI",
+        "支持登录 Agent 产品账号，或填入各大模型供应商 API Key（均消耗你自己的额度，随时可切换）。",
         true,
       ),
       h(
         ".ai-grid-wrap.in.d2",
         null,
-        h(".ai-grid", null, ...gridItems.map(tile)),
-        h(
-          ".ai-extras",
-          null,
-          h(
-            "button.ai-extra",
-            { onclick: () => go("local") },
-            "本地 0 元离线（Qwen3-VL）",
-          ),
-          h(
-            "button.ai-extra",
-            { onclick: () => openPreset("siliconflow") },
-            "硅基流动",
-          ),
-          h(
-            "button.ai-extra",
-            { onclick: () => openPreset("deepseek") },
-            "DeepSeek",
-          ),
-          h(
-            "button.ai-extra",
-            {
-              onclick: () => {
-                selectedPresetId = null;
-                go("server");
-              },
-            },
-            "其他 API / 自定义",
-          ),
-        ),
+        h("div.ai-sec-title", null, "连接 Agent 产品（登录账号）"),
+        h(".ai-grid", null, ...agentItems.map(tile)),
+        h("div.ai-sec-title", null, "连接外部模型供应商（API Key）"),
+        h(".ai-grid", null, ...providerItems.map(tile)),
       ),
       foot(
         prefs.configured
@@ -475,59 +478,88 @@ const screens = {
   },
   async mcp() {
     const mine = token;
-    const isWB = selectedMcpClient === "workbuddy";
-    const clientLabel = isWB ? "腾讯 WorkBuddy" : "AntiGravity";
-    const installAction = isWB ? "install-workbuddy" : "install-antigravity";
-    const title = isWB
-      ? "一键接入腾讯 WorkBuddy（MCP）"
-      : "一键接入 AntiGravity / Claude Code（MCP）";
-    const subtitle = isWB
-      ? "无需手动复制粘贴，点一下自动写入 WorkBuddy 配置，让它长出桌面“眼睛和手”。"
-      : "无需手动复制粘贴，点一下自动写入 AntiGravity 配置（同时提供 Claude Code / Cursor 命令）。";
-    const statusLine = line("go", "正在检测本机 MCP 配置…", "");
+    const meta = {
+      workbuddy: {
+        label: "腾讯 WorkBuddy",
+        action: "install-workbuddy",
+        title: "接入腾讯 WorkBuddy（账号登录）",
+        sub: "一键写入 WorkBuddy 配置后重启客户端，登录你的 WorkBuddy 账号即可消耗自有额度控电脑。",
+      },
+      antigravity: {
+        label: "AntiGravity",
+        action: "install-antigravity",
+        title: "接入 AntiGravity（账号登录）",
+        sub: "一键写入 AntiGravity 配置后重启客户端，登录你的账号即可直接调用 ReaDive 控电脑。",
+      },
+      "claude-code": {
+        label: "Claude Code",
+        action: "install-claude-code",
+        title: "接入 Claude Code（账号登录）",
+        sub: "一键写入本机 Claude Code 配置，登录你的 Claude 账号即可消耗自有套餐额度控电脑。",
+      },
+    };
+    const currentKey = Object.hasOwn(meta, selectedMcpClient)
+      ? selectedMcpClient
+      : "workbuddy";
+    const infoMeta = meta[currentKey];
+    const statusLine = line("go", "正在检测本机配置…", "");
     const codeBox = h("pre.mcp-code", null, "Loading…");
     const copyBtn = btn("sec", "复制 JSON（备用）", null);
-    const mainBtn = primary(`一键写入 ${clientLabel} 配置`, null);
+    const mainBtn = primary(`一键接入 ${infoMeta.label}`, null);
+    const switcher = h(
+      ".chips",
+      null,
+      ...Object.entries(meta).map(([k, v]) =>
+        h(
+          "button",
+          {
+            type: "button",
+            onclick: () => {
+              selectedMcpClient = k;
+              go("mcp");
+            },
+          },
+          v.label,
+        ),
+      ),
+    );
     show(
-      copy(title, subtitle, true),
+      copy(infoMeta.title, infoMeta.sub, true),
       h(
         ".card.in.d2",
         null,
+        h(".from", null, "切换其他 Agent 产品：", switcher),
         statusLine,
         codeBox,
-        h(
-          ".from",
-          null,
-          "写入后无需安装 Node.js，直接复用 ReaDive 内置运行时，支持截屏看图、安全点击（中文转账/删除高危拦截）、中文防乱码输入与一键开微信/飞书/剪映。",
-        ),
       ),
-      foot(
-        link(
-          isWB ? "切换看 AntiGravity 配置" : "切换看 WorkBuddy 配置",
-          () => {
-            selectedMcpClient = isWB ? "antigravity" : "workbuddy";
-            go("mcp");
-          },
-        ),
-        copyBtn,
-        mainBtn,
-      ),
+      foot(copyBtn, mainBtn),
     );
     try {
       const info = await sky.invoke("mcpSetup", "info");
       if (mine !== token) return;
-      const targetPath = isWB ? info.workbuddyPath : info.antigravityPath;
-      const installed = isWB
-        ? info.workbuddyInstalled
-        : info.antigravityInstalled;
+      const targetPath =
+        currentKey === "workbuddy"
+          ? info.workbuddyPath
+          : currentKey === "claude-code"
+            ? info.claudeCodePath
+            : info.antigravityPath;
+      const installed =
+        currentKey === "workbuddy"
+          ? info.workbuddyInstalled
+          : currentKey === "claude-code"
+            ? info.claudeCodeInstalled
+            : info.antigravityInstalled;
       const snippet = JSON.stringify(
-        isWB ? info.configs.workbuddy.json : info.configs.antigravity.json,
+        currentKey === "workbuddy"
+          ? info.configs.workbuddy.json
+          : info.configs.antigravity.json,
         null,
         2,
       );
-      codeBox.textContent = isWB
-        ? `// 自动写入路径：${targetPath}\n${snippet}`
-        : `// 自动写入路径：${targetPath}\n${snippet}\n\n// Claude Code 命令行接入：\n${info.configs.claudeCode.command}`;
+      codeBox.textContent =
+        currentKey === "claude-code"
+          ? `// 自动写入路径：${targetPath}\n${snippet}\n\n// 或在终端执行：\n${info.configs.claudeCode.command}`
+          : `// 自动写入路径：${targetPath}\n${snippet}`;
       copyBtn.onclick = async () => {
         try {
           await navigator.clipboard.writeText(snippet);
@@ -540,29 +572,29 @@ const screens = {
       if (installed) {
         statusLine.state("ok", "已自动接入");
         statusLine.setText(
-          `${clientLabel} MCP 已配置完成`,
-          `已写入 ${targetPath}（保留原有配置），重启 ${clientLabel} 后即可直接调用 ReaDive 控电脑。`,
+          `${infoMeta.label} 已配置完成`,
+          `已写入 ${targetPath}，在 ${infoMeta.label} 中登录你的账号后即可直接调用 ReaDive。`,
         );
-        mainBtn.textContent = "重新覆盖写入并继续";
+        mainBtn.textContent = "更新配置并完成";
         mainBtn.onclick = async () => {
           mainBtn.disabled = true;
           try {
-            await sky.invoke("mcpSetup", installAction);
+            await sky.invoke("mcpSetup", infoMeta.action);
           } catch {}
           if (mine === token) after();
         };
       } else {
-        statusLine.state("", "待写入");
+        statusLine.state("", "待接入");
         statusLine.setText(
-          `点击右下角按钮，自动写入 ${clientLabel}`,
-          `目标文件：${targetPath}（仅新增 readive，不覆盖你现有的其他 MCP）。`,
+          `点击右下角按钮，一键接入 ${infoMeta.label}`,
+          `自动写入 ${targetPath}（完整保留你的原有配置）。`,
         );
-        mainBtn.textContent = `一键写入 ${clientLabel} 配置`;
+        mainBtn.textContent = `一键接入 ${infoMeta.label}`;
         mainBtn.onclick = async () => {
           mainBtn.disabled = true;
           mainBtn.textContent = "写入中…";
           try {
-            await sky.invoke("mcpSetup", installAction);
+            await sky.invoke("mcpSetup", infoMeta.action);
             if (mine === token) go("mcp");
           } catch (err) {
             if (mine !== token) return;
@@ -576,7 +608,7 @@ const screens = {
     } catch (err) {
       if (mine !== token) return;
       statusLine.state("no", "读取失败");
-      statusLine.setText("无法读取 MCP 配置", reason(err));
+      statusLine.setText("无法读取配置", reason(err));
       mainBtn.textContent = "继续";
       mainBtn.onclick = after;
     }
@@ -912,22 +944,34 @@ const screens = {
       if (event.key === "Enter" && !next.disabled) next.click();
     };
     const isGeminiHint = selectedKeyHint === "Google";
+    const isOpenAIHint = selectedKeyHint === "OpenAI";
     show(
       copy(
-        isGeminiHint ? "连接 Google Gemini" : tr("Paste your API key"),
         isGeminiHint
-          ? "粘贴 Google AI Studio 的 Gemini API Key（AIza...），自动解锁 Gemini 4 Live 实时语音视觉与 Gemini 4 Neon。"
-          : tr(
-              "ReaDive works out who it’s from and suggests a model. You’ll find more in Settings.",
-            ),
+          ? "连接 Google Gemini"
+          : isOpenAIHint
+            ? "连接 OpenAI API"
+            : tr("Paste your API key"),
+        isGeminiHint
+          ? "登录 Google AI Studio 获取 Gemini API Key（AIza...），消耗你自己的额度，支持 Gemini 4 Live 实时语音视觉。"
+          : isOpenAIHint
+            ? "登录 OpenAI 控制台获取 API Key（sk-...），独立按你自己的 Token 额度计费。"
+            : tr(
+                "ReaDive works out who it’s from and suggests a model. You’ll find more in Settings.",
+              ),
         true,
       ),
       h(".card.in.d2", null, h(".keyw", null, field, tag), note, below),
       foot(
-        isGeminiHint &&
-          link("去 Google AI Studio 获取免费 Key →", () =>
-            sky.invoke("getKey", "gemini"),
-          ),
+        isGeminiHint
+          ? btn("sec", "登录 Google AI Studio 获取 Key →", () =>
+              sky.invoke("getKey", "gemini"),
+            )
+          : isOpenAIHint
+            ? btn("sec", "登录 OpenAI 获取 Key →", () =>
+                sky.invoke("getKey", "api"),
+              )
+            : null,
         next,
       ),
     );
@@ -1071,25 +1115,27 @@ const screens = {
       };
     const presetNote = h("div.from");
     const presetList =
-      typeof ReaDivePresets !== "undefined" ? ReaDivePresets.listPresets() : [];
+      typeof ReaDivePresets !== "undefined"
+        ? ReaDivePresets.listCloudPresets()
+        : [];
     const applyPreset = (p, focusField = true) => {
       if (!p) return;
       selectedPresetId = p.id;
       address.value = p.baseUrl;
       read();
       presetNote.replaceChildren(
-        `${p.name}（${p.badge}）· 推荐视觉模型：${p.defaultModel} · ${p.note} `,
+        `${p.name} · 推荐视觉模型：${p.defaultModel} · ${p.note} `,
         p.keyUrl &&
-          link("去获取 API Key →", () => sky.invoke("getKey", p.id)),
+          link("去官网登录获取 API Key →", () => sky.invoke("getKey", p.id)),
       );
-      if (focusField) (p.requiresKey ? key : next).focus();
+      if (focusField) key.focus();
     };
     const presetBar =
       presetList.length > 0
         ? h(
             ".from",
             null,
-            "一键切换模型预设（免翻墙直连，选后贴 Key 点连接即可）：",
+            "切换外部模型供应商（选后登录官网拿你的 API Key 粘贴连接）：",
             h(
               ".chips",
               null,
@@ -1111,12 +1157,17 @@ const screens = {
       selectedPresetId && typeof ReaDivePresets !== "undefined"
         ? ReaDivePresets.getPreset(selectedPresetId)
         : null;
+    const portalBtn =
+      activePreset?.keyUrl &&
+      btn("sec", `登录 ${activePreset.shortName} 获取 Key →`, () =>
+        sky.invoke("getKey", activePreset.id),
+      );
     show(
       copy(
-        activePreset ? `连接 ${activePreset.name}` : "连接大模型接口",
+        activePreset ? `连接 ${activePreset.name}` : "连接外部模型供应商",
         activePreset
-          ? `已自动填入 ${activePreset.shortName} 官方接口地址，粘贴 API Key 点「连接」即可自动筛选视觉模型。`
-          : "一键接入 Kimi、通义千问、智谱 GLM-4V、豆包、Claude、硅基流动或本地 Ollama。",
+          ? `登录 ${activePreset.shortName} 官网获取你的 API Key 并粘贴下方，调用将消耗你自己的 Token。`
+          : "选择模型供应商后登录对应官网获取 API Key，调用消耗你自己的 Token。",
         true,
       ),
       h(
@@ -1129,11 +1180,11 @@ const screens = {
         note,
         below,
       ),
-      foot(next),
+      foot(portalBtn, next),
     );
     if (activePreset) {
       applyPreset(activePreset, false);
-      setTimeout(() => (activePreset.requiresKey ? key : next).focus(), 50);
+      setTimeout(() => key.focus(), 50);
     } else if (prefs.customBaseUrl) {
       address.value = prefs.customBaseUrl;
       read();
@@ -1508,13 +1559,30 @@ function coachButton(action) {
   coach(false);
 }
 
+function navigateTarget(raw) {
+  if (typeof raw !== "string") return go("welcome");
+  if (raw.startsWith("preset:")) {
+    selectedPresetId = raw.slice("preset:".length);
+    return go("server");
+  }
+  if (raw.startsWith("mcp:")) {
+    selectedMcpClient = raw.slice("mcp:".length);
+    return go("mcp");
+  }
+  if (raw.startsWith("key:")) {
+    selectedKeyHint = raw.slice("key:".length);
+    return go("key");
+  }
+  return go(screens[raw] ? raw : "welcome");
+}
+
 let onConnector = () => {};
 sky.on((name, data) => {
   if (name === "prefs") prefs = data;
   else if (name === "go") {
     single = !!prefs?.onboarded && !["welcome", "mic"].includes(data);
     start = data === "ai" ? "ai" : data;
-    go(data);
+    navigateTarget(data);
   } else if (name === "heard") heard(data);
   else if (name === "pressed") pressed();
   else if (name === "connector") onConnector(data);
@@ -1557,7 +1625,6 @@ Promise.all([sky.invoke("settings"), sky.invoke("setup", "begin")]).then(
       !!wanted.step &&
       !["welcome", "mic"].includes(wanted.step);
     start = wanted.step;
-    const first = wanted.step || "welcome";
-    go(screens[first] ? first : "welcome");
+    navigateTarget(wanted.step || "welcome");
   },
 );

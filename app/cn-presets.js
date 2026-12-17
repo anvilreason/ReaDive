@@ -97,6 +97,20 @@
       requiresKey: true,
     },
     {
+      id: "xiaomi",
+      name: "小爱 / 小米 MiMo",
+      shortName: "小米小爱",
+      badge: "小米开放平台",
+      baseUrl: "https://api.xiaomimimo.com/v1",
+      defaultModel: "mimo-v2.6-pro",
+      visionModels: ["mimo-v2.6-pro", "mimo-v2.6-flash"],
+      envKey: "MIMO_API_KEY",
+      altEnvKeys: ["XIAOMI_API_KEY"],
+      keyUrl: "https://platform.xiaomimimo.com/",
+      note: "登录小米 MiMo 开放平台获取 API Key，按你自己的 Token 额度计费。",
+      requiresKey: true,
+    },
+    {
       id: "claude",
       name: "Claude（OpenRouter / 兼容中转）",
       shortName: "Claude",
@@ -133,6 +147,13 @@
     return CN_PRESETS.map((p) => ({ ...p, visionModels: [...p.visionModels] }));
   }
 
+  function listCloudPresets() {
+    return CN_PRESETS.filter((p) => p.requiresKey).map((p) => ({
+      ...p,
+      visionModels: [...p.visionModels],
+    }));
+  }
+
   function getPreset(id) {
     if (!id) return null;
     const normalized = String(id).trim().toLowerCase();
@@ -145,6 +166,8 @@
       bigmodel: "zhipu",
       ark: "doubao",
       volcengine: "doubao",
+      mimo: "xiaomi",
+      xiaoai: "xiaomi",
       local: "ollama",
     };
     const target = alias[normalized] || normalized;
@@ -179,6 +202,7 @@
   return {
     CN_PRESETS,
     listPresets,
+    listCloudPresets,
     getPreset,
     readPresetKey,
     resolvePresetFromEnv,

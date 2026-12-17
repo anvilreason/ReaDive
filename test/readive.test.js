@@ -4,6 +4,7 @@ const { PassThrough } = require("node:stream");
 
 const {
   listPresets,
+  listCloudPresets,
   getPreset,
   resolvePresetFromEnv,
 } = require("../app/cn-presets");
@@ -36,7 +37,13 @@ test("ReaDive China-direct vision presets resolve aliases and env keys", () => {
   assert.equal(getPreset("moonshot").id, "kimi");
   assert.equal(getPreset("bailian").id, "qwen");
   assert.equal(getPreset("glm").id, "zhipu");
+  assert.equal(getPreset("mimo").id, "xiaomi");
+  assert.equal(getPreset("xiaoai").baseUrl, "https://api.xiaomimimo.com/v1");
   assert.equal(getPreset("local").id, "ollama");
+  assert.equal(
+    listCloudPresets().some((p) => p.id === "ollama"),
+    false,
+  );
 
   const resolved = resolvePresetFromEnv({ MOONSHOT_API_KEY: "sk-kimi-test" });
   assert.equal(resolved.preset.id, "kimi");

@@ -356,20 +356,27 @@ h1 {
     box-shadow var(--motion-quick),
     transform var(--motion-quick) var(--ease-out);
 }
-/* ReaDive 3x3 Model & Agent Nine-Grid */
+/* ReaDive Dual-Track Model & Agent Grid */
 .ai-grid-wrap {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   left: 72px;
   position: absolute;
   right: 40px;
-  top: 146px;
+  top: 142px;
+}
+.ai-sec-title {
+  color: var(--color-text-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  margin-top: 2px;
 }
 .ai-grid {
   display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  grid-template-columns: repeat(4, 1fr);
 }
 .ai-tile {
   background: color-mix(in srgb, var(--color-surface-solid) 78%, transparent);
@@ -377,9 +384,9 @@ h1 {
   box-shadow: inset 0 0 0 1px var(--color-line);
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  min-height: 92px;
-  padding: 12px 13px 11px;
+  gap: 5px;
+  min-height: 78px;
+  padding: 10px 11px 9px;
   position: relative;
   text-align: left;
   transition:

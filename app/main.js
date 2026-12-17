@@ -1593,6 +1593,7 @@ const links = {
   zhipu: "https://open.bigmodel.cn/usercenter/apikeys",
   siliconflow: "https://cloud.siliconflow.cn/account/ak",
   doubao: "https://console.volcengine.com/ark",
+  xiaomi: "https://platform.xiaomimimo.com/",
   ollama: "https://ollama.com/download",
   voiceGuide: "https://github.com/anvilreason/ReaDive",
 };
@@ -1605,6 +1606,7 @@ handle("mcpSetup", (action) => {
   const configs = buildClientConfigs(binPath);
   const wbPath = configs.workbuddy.configPath;
   const agPath = configs.antigravity.configPath;
+  const ccPath = path.join(os.homedir(), ".claude.json");
   const readJsonConfig = (targetPath) => {
     try {
       const parsed = JSON.parse(fs.readFileSync(targetPath, "utf8"));
@@ -1639,13 +1641,19 @@ handle("mcpSetup", (action) => {
   if (action === "install-antigravity") {
     return installInto(agPath, configs.antigravity.json.mcpServers.readive);
   }
+  if (action === "install-claude-code") {
+    return installInto(ccPath, configs.antigravity.json.mcpServers.readive);
+  }
   const wb = readJsonConfig(wbPath);
   const ag = readJsonConfig(agPath);
+  const cc = readJsonConfig(ccPath);
   return {
     workbuddyInstalled: wb.installed,
     workbuddyPath: wbPath,
     antigravityInstalled: ag.installed,
     antigravityPath: agPath,
+    claudeCodeInstalled: cc.installed,
+    claudeCodePath: ccPath,
     configs,
   };
 });

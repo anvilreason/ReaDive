@@ -17,14 +17,18 @@ const steps = [
   "voice",
   "ai",
   "chatgpt",
-  "local",
   "key",
   "server",
+  "mcp",
   "access",
   "shortcut",
   "practice",
   "ready",
 ];
+const validStep = (step) =>
+  typeof step === "string" &&
+  (steps.includes(step) ||
+    /^(?:preset:[a-z0-9-]+|mcp:[a-z0-9-]+|key:[a-zA-Z]+)$/.test(step));
 
 // A hidden window can miss its first-paint event on a busy computer. Setup
 // would then wait for a window nobody can see, so show it soon after it loads.
@@ -110,7 +114,7 @@ class Setup {
     return !!this.window && !this.window.isDestroyed();
   }
   open(step) {
-    const wanted = steps.includes(step) ? step : undefined;
+    const wanted = validStep(step) ? step : undefined;
     if (this.active) {
       if (wanted) this.window.webContents.send("setup", "go", wanted);
       this.returnToWindow();

@@ -119,59 +119,32 @@ const section = (name, title, detail, props) =>
 const pages = {
   main() {
     const off = accessRows().some((r) => r.off);
-    const places =
-      prefs.platform === "darwin" ? ["Menu bar", "Dock"] : ["Tray", "Taskbar"];
     return [
-      section("ai", tr("Your AI"), aiLine()),
+      section("ai", "模型切换", aiLine()),
       section(
         "voice",
-        tr("Voice"),
+        "语音转文字",
         !prefs.voice
-          ? tr("Off")
+          ? "已关闭"
           : prefs.hears === "ai"
             ? tr("Heard by {service}", {
                 service: tr(serviceName(prefs.provider)),
               })
-            : tr("Turned into text on {computer}", { computer: here() }),
+            : "已开启 · 离线语音转文字",
       ),
-      section("ask", tr("Ask before"), tr(askNames[prefs.reviewMode])),
+      section("ask", "操作前询问", tr(askNames[prefs.reviewMode])),
       section(
         "access",
-        tr("Access"),
-        tr(off ? "Something is off" : "Everything is on"),
+        "权限开关",
+        off ? "有权限未开启" : "全部已打开",
         { warn: off },
       ),
       section(
         "shortcut",
-        tr("Shortcut"),
-        prefs.shortcutKeys.join(" ") || tr("Not set"),
+        "快捷键",
+        prefs.shortcutKeys.join(" ") || "点击自定义",
         { warn: !prefs.shortcutKeys.length && !prefs.shortcutFixed },
       ),
-      prefs.platform !== "linux" &&
-        row(
-          tr("Show ReaDive in"),
-          "",
-          segments(
-            tr("Show ReaDive in"),
-            [
-              ["bar", tr(places[0])],
-              ["dock", tr(places[1])],
-              ["both", tr("Both")],
-            ],
-            prefs.show,
-            attempt((value) => set("show", value)),
-          ),
-        ),
-      prefs.startAtLoginAvailable &&
-        toggles(
-          tr("Open at login"),
-          "",
-          prefs.startAtLogin,
-          attempt((on) => sky.invoke("startAtLogin", on).then(applyPrefs)),
-        ),
-      section("more", tr("More"), "", {
-        value: tr("Version {version}", { version: prefs.version }),
-      }),
     ];
   },
   ai() {
@@ -289,23 +262,22 @@ const pages = {
   switch() {
     const setup = (step) => () => sky.invoke("openSetup", step).catch(fail);
     return [
-      opens("ChatGPT", tr("Uses the plan you already have"), setup("chatgpt")),
-      opens(
-        tr("On {computer}", { computer: here() }),
-        tr("Private and free. One 1.9 GB download."),
-        setup("local"),
-      ),
-      opens(
-        tr("API key"),
-        tr("OpenAI, Google, OpenRouter, Vercel and more"),
-        setup("key"),
-      ),
-      opens(
-        tr("Your own server"),
-        tr("On your network or online"),
-        setup("server"),
-      ),
-      tip(tr("Your current AI stays connected until the new one works.")),
+      h(".lab", null, "连接 Agent 产品（账号登录）"),
+      opens("Codex（ChatGPT）", "登录 ChatGPT 账号，使用你的现有套餐", setup("chatgpt")),
+      opens("Claude Code", "一键接入已登录的 Claude Code 账号", setup("mcp:claude-code")),
+      opens("WorkBuddy（腾讯）", "一键接入已登录的腾讯 WorkBuddy", setup("mcp:workbuddy")),
+      opens("AntiGravity", "一键接入已登录的 AntiGravity", setup("mcp:antigravity")),
+      h(".lab", null, "连接外部模型供应商（API Key）"),
+      opens("Claude", "登录获取 API Key，使用 Claude 视觉模型", setup("preset:claude")),
+      opens("Gemini", "登录 Google AI Studio，支持 4 Live 实时", setup("key:Google")),
+      opens("Kimi（月之暗面）", "国内直连 · 登录月之暗面获取 API Key", setup("preset:kimi")),
+      opens("DeepSeek", "国内直连 · 登录 DeepSeek 获取 API Key", setup("preset:deepseek")),
+      opens("通义千问", "国内直连 · 登录阿里云百炼获取 API Key", setup("preset:qwen")),
+      opens("智谱清言", "国内直连 · 登录智谱开放平台获取 API Key", setup("preset:zhipu")),
+      opens("豆包视觉", "国内直连 · 登录火山方舟获取 API Key", setup("preset:doubao")),
+      opens("小爱 / 小米 MiMo", "国内直连 · 登录小米开放平台获取 API Key", setup("preset:xiaomi")),
+      opens("OpenAI API", "使用 OpenAI API Key 独立按量计费", setup("key:OpenAI")),
+      tip("新连接验证通过前，当前 AI 会保持可用。"),
     ];
   },
   voice() {
