@@ -55,6 +55,7 @@ const {
   WhisperUnavailable,
 } = require("./local-services");
 const { WhisperServer } = require("./whisper");
+const { isSideTalkReply } = require("./intent-filter");
 const { Subscription, Server } = require("./codex");
 const { OpenRouter, OpenRouterText, catalog } = require("./openrouter");
 const { OpenAI, Google } = require("./openai");
@@ -1034,7 +1035,7 @@ function finish(message, kind = "done") {
     idleTimer = setTimeout(() => {
       live?.close();
       live = null;
-    }, 90000);
+    }, 300000);
   }
 }
 // Only monitor physical input while a model is deciding what to do.
@@ -1540,14 +1541,16 @@ function connect() {
       act(steps, !!localOnly && !steps.some((s) => needsReview(s))),
     // After doing something, a few words are enough. An answer stays open.
     done: (message) =>
-      message.startsWith("Paused · ")
-        ? stop(message)
-        : finish(
-            tr(message),
-            acted && message.length <= 48 && !/[\n?]/.test(message)
-              ? "done"
-              : "reply",
-          ),
+      isSideTalkReply(message)
+        ? finish("已忽略旁白 · 随时继续", "note")
+        : message.startsWith("Paused · ")
+          ? stop(message)
+          : finish(
+              tr(message),
+              acted && message.length <= 48 && !/[\n?]/.test(message)
+                ? "done"
+                : "reply",
+            ),
     missed: () => finish(tr("Didn’t catch that. Try again?"), "missed"),
     preview: () => visibility?.restore(),
     error: stop,
