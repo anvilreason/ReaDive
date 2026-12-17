@@ -8,6 +8,7 @@ const { wave } = require("./speech");
 
 // scripts/whisper.js builds these files for the installer.
 const model = "ggml-base-q5_1.bin";
+const preferredChineseModel = "ggml-small-q5_1.bin";
 const modelDigest =
   "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898";
 function programs(platform) {
@@ -148,9 +149,20 @@ class PackagedServer {
 }
 
 class WhisperServer extends PackagedServer {
+  selectedModel() {
+    return existsSync(join(this.dir, preferredChineseModel))
+      ? preferredChineseModel
+      : model;
+  }
   available() {
-    return files(this.platform).every((name) =>
-      existsSync(join(this.dir, name)),
+    const hasModel =
+      existsSync(join(this.dir, preferredChineseModel)) ||
+      existsSync(join(this.dir, model));
+    return (
+      hasModel &&
+      [...programs(this.platform), "LICENSE"].every((name) =>
+        existsSync(join(this.dir, name)),
+      )
     );
   }
   args(port, path) {
@@ -158,7 +170,7 @@ class WhisperServer extends PackagedServer {
     // characters outside the Windows code page, like some account names.
     return [
       ["--host", "127.0.0.1", "--port", String(port)],
-      ["--request-path", path, "--model", model],
+      ["--request-path", path, "--model", this.selectedModel()],
     ].flat();
   }
   async warm(url, options) {

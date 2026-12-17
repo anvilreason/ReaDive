@@ -946,6 +946,13 @@ async function release() {
     if (driver.gnome) await driver.release();
     return;
   }
+  if (mac) {
+    // On macOS, bar.blur() alone often leaves bar.isFocused() true when ReaDive
+    // is the active app, falsely tripping the "You took control" guard.
+    bar.hide();
+    bar.showInactive();
+    return;
+  }
   bar.blur();
   if (previous) driver.focus?.(previous);
 }
@@ -1041,6 +1048,7 @@ function disarm() {
 function arm() {
   disarm();
   const moved = watchMovement(config.pointerMode);
+  let wasFocused = bar && !bar.isDestroyed() ? bar.isFocused() : false;
   let reading = false;
   const id = (monitor = setInterval(
     async () => {
@@ -1057,7 +1065,10 @@ function arm() {
       }
       if (id !== monitor) return;
       if (bar.isDestroyed()) return disarm();
-      if (moved(current) || driver.typing() || bar.isFocused()) {
+      const focusedNow = bar.isFocused();
+      const refocusedByUser = !wasFocused && focusedNow;
+      if (!focusedNow) wasFocused = false;
+      if (moved(current) || driver.typing() || refocusedByUser) {
         live?.interrupt();
         finish(tr("Paused. You took over."), "paused");
       }
@@ -1229,7 +1240,6 @@ async function execute(steps, localOnly, resolveStep) {
     if (token !== epoch) throw Error("Cancelled");
     if (
       movedDuringAction(mode, last, current) ||
-      bar.isFocused() ||
       driver.typing()
     )
       throw Error("Paused · You took control");

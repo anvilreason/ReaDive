@@ -217,6 +217,7 @@ const vocabulary = {
   hi: "डेस्कटॉप, कैलकुलेटर, ब्राउज़र, ईमेल, सेटिंग्स, कैलेंडर।",
   ja: "デスクトップ、電卓、ブラウザ、メール、設定、カレンダー。",
   ko: "데스크톱, 계산기, 브라우저, 메일, 설정, 달력.",
+  zh: "简体中文语音指令：微信，飞书，钉钉，剪映，浏览器，设置，桌面，下载，向下滚动，向上滚动，深色模式。",
 };
 // A request that hit its own deadline, not a turn the person cancelled.
 // The message reports the limit, so it can't drift from the timer.
@@ -229,7 +230,12 @@ function timeoutError(error, signal, ms, text, tr) {
 }
 const whisperTimeout = 30000;
 async function transcribe(wav, request, signal, language, tr) {
-  const token = whisperLanguage(language);
+  let token = whisperLanguage(language);
+  if (
+    token === "auto" &&
+    /^zh\b/i.test(Intl.DateTimeFormat().resolvedOptions().locale || "")
+  )
+    token = "zh";
   if (!token)
     throw Error(
       "Whisper has no speech model for this language. Type a command or choose another connection.",

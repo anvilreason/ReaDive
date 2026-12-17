@@ -28,6 +28,7 @@
         "to": "whisper",
         "filter": [
           "whisper-server",
+          "ggml-small-q5_1.bin",
           "ggml-base-q5_1.bin",
           "LICENSE"
         ]

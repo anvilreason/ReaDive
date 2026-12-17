@@ -316,7 +316,12 @@ async function startVoice(automatic) {
   voice = true;
   show("listening");
   const mic = await navigator.mediaDevices.getUserMedia({
-    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+    audio: {
+      channelCount: 1,
+      echoCancellation: false,
+      noiseSuppression: true,
+      autoGainControl: true,
+    },
   });
   if (v !== version) {
     mic.getTracks().forEach((t) => t.stop());
