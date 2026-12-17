@@ -97,6 +97,23 @@
       requiresKey: true,
     },
     {
+      id: "claude",
+      name: "Claude（OpenRouter / 兼容中转）",
+      shortName: "Claude",
+      badge: "视觉推理强",
+      baseUrl: "https://openrouter.ai/api/v1",
+      defaultModel: "anthropic/claude-haiku-5.5",
+      visionModels: [
+        "anthropic/claude-haiku-5.5",
+        "anthropic/claude-sonnet-4.6",
+      ],
+      envKey: "CLAUDE_API_KEY",
+      altEnvKeys: ["ANTHROPIC_API_KEY"],
+      keyUrl: "https://openrouter.ai/settings/keys",
+      note: "默认通过 OpenRouter 兼容接口直连 Claude 视觉模型，也可替换为任意兼容中转地址。",
+      requiresKey: true,
+    },
+    {
       id: "ollama",
       name: "本地 Ollama（0 元离线）",
       shortName: "本地 Ollama",

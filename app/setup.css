@@ -350,10 +350,150 @@ h1 {
   display: flex;
   gap: 16px;
   padding: 12px 18px;
+  position: relative;
   text-align: left;
   transition:
     box-shadow var(--motion-quick),
     transform var(--motion-quick) var(--ease-out);
+}
+/* ReaDive 3x3 Model & Agent Nine-Grid */
+.ai-grid-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  left: 72px;
+  position: absolute;
+  right: 40px;
+  top: 146px;
+}
+.ai-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(3, 1fr);
+}
+.ai-tile {
+  background: color-mix(in srgb, var(--color-surface-solid) 78%, transparent);
+  border-radius: var(--radius-card);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 92px;
+  padding: 12px 13px 11px;
+  position: relative;
+  text-align: left;
+  transition:
+    background var(--motion-quick),
+    box-shadow var(--motion-quick),
+    transform var(--motion-quick) var(--ease-out);
+}
+.ai-tile:hover {
+  background: color-mix(in srgb, var(--color-surface-solid) 92%, var(--color-sky) 8%);
+  box-shadow:
+    inset 0 0 0 1.5px var(--color-ice),
+    0 18px 34px -16px var(--color-shadow);
+  transform: translateY(-2px);
+}
+.ai-tile.featured {
+  background: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--color-sky) 30%, var(--color-surface-solid)),
+    color-mix(in srgb, var(--color-indigo) 26%, var(--color-surface-solid))
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ice) 45%, transparent);
+}
+.ai-tile-head {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+.ai-dot {
+  align-items: center;
+  border-radius: 8px;
+  color: #fff;
+  display: inline-flex;
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  height: 24px;
+  justify-content: center;
+  letter-spacing: -0.02em;
+  width: 24px;
+}
+.ai-tile strong {
+  font-size: 14.5px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+.ai-tag {
+  background: color-mix(in srgb, var(--color-ice) 18%, transparent);
+  border-radius: 999px;
+  color: var(--color-ice);
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 600;
+  margin-left: auto;
+  padding: 2px 7px;
+  white-space: nowrap;
+}
+.ai-tag.cn {
+  background: color-mix(in srgb, #34d399 20%, transparent);
+  color: #6ee7b7;
+}
+.ai-tag.mcp {
+  background: color-mix(in srgb, #a78bfa 24%, transparent);
+  color: #ddd6fe;
+}
+.ai-tile small {
+  color: var(--color-text-2);
+  display: block;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+.ai-extras {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1.35fr 0.85fr 0.85fr 1fr;
+}
+.ai-extra {
+  align-items: center;
+  background: color-mix(in srgb, var(--color-surface-solid) 66%, transparent);
+  border-radius: var(--radius-control);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  color: var(--color-text-2);
+  display: flex;
+  font-size: 12px;
+  font-weight: 560;
+  gap: 6px;
+  justify-content: center;
+  min-height: 36px;
+  padding: 6px 10px;
+  transition:
+    background var(--motion-quick),
+    color var(--motion-quick),
+    box-shadow var(--motion-quick);
+  white-space: nowrap;
+}
+.ai-extra:hover {
+  background: color-mix(in srgb, var(--color-surface-solid) 90%, transparent);
+  box-shadow: inset 0 0 0 1px var(--color-ice);
+  color: var(--color-text);
+}
+.mcp-code {
+  background: rgba(0, 0, 0, 0.36);
+  border-radius: var(--radius-control);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  color: #e2e8f0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  line-height: 1.45;
+  margin: 10px 0;
+  max-height: 146px;
+  overflow: auto;
+  padding: 10px 12px;
+  user-select: text;
+  white-space: pre;
 }
 .way:hover {
   box-shadow:

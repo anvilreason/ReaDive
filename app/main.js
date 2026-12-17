@@ -1566,17 +1566,71 @@ function connect() {
 }
 ipcMain.handle("settings", settings);
 const links = {
+  api: "https://platform.openai.com/api-keys",
   openai: "https://platform.openai.com/api-keys",
+  gemini: "https://aistudio.google.com/apikey",
   google: "https://aistudio.google.com/apikey",
+  claude: "https://openrouter.ai/settings/keys",
   openrouter: "https://openrouter.ai/settings/keys",
   vercel:
     "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys&title=AI+Gateway+API+Keys",
   deepseek: "https://platform.deepseek.com/api_keys",
   trustedrouter: "https://trustedrouter.com/console/api-keys",
-  voiceGuide: "https://github.com/saadkamal/opensky/blob/main/docs/linux.md",
+  kimi: "https://platform.moonshot.cn/console/api-keys",
+  qwen: "https://bailian.console.aliyun.com/",
+  zhipu: "https://open.bigmodel.cn/usercenter/apikeys",
+  siliconflow: "https://cloud.siliconflow.cn/account/ak",
+  doubao: "https://console.volcengine.com/ark",
+  ollama: "https://ollama.com/download",
+  voiceGuide: "https://github.com/anvilreason/ReaDive",
 };
 handle("getKey", (id) => {
   if (Object.hasOwn(links, id)) return shell.openExternal(links[id]);
+});
+handle("mcpSetup", (action) => {
+  const { buildClientConfigs } = require("./mcp/server");
+  const binPath = path.join(__dirname, "../bin/readive-mcp.js");
+  const configs = buildClientConfigs(binPath);
+  const wbPath = configs.workbuddy.configPath;
+  const readWorkBuddy = () => {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(wbPath, "utf8"));
+      return {
+        exists: true,
+        installed: Boolean(parsed?.mcpServers?.readive),
+        data: parsed,
+      };
+    } catch {
+      return { exists: false, installed: false, data: { mcpServers: {} } };
+    }
+  };
+  if (action === "install-workbuddy") {
+    const current = readWorkBuddy();
+    const next =
+      current.data && typeof current.data === "object"
+        ? { ...current.data }
+        : {};
+    next.mcpServers = {
+      ...(next.mcpServers && typeof next.mcpServers === "object"
+        ? next.mcpServers
+        : {}),
+      readive: configs.workbuddy.json.mcpServers.readive,
+    };
+    fs.mkdirSync(path.dirname(wbPath), { recursive: true });
+    fs.writeFileSync(wbPath, JSON.stringify(next, null, 2) + "\n", "utf8");
+    return {
+      ok: true,
+      installed: true,
+      path: wbPath,
+      configs,
+    };
+  }
+  const wb = readWorkBuddy();
+  return {
+    workbuddyInstalled: wb.installed,
+    workbuddyPath: wbPath,
+    configs,
+  };
 });
 ipcMain.on("resize", (event, width, height) => {
   if (

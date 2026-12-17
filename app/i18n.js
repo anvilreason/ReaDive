@@ -2327,12 +2327,28 @@ function translateDocument(doc, locale) {
 
 let uiLanguage = "en";
 function tr(text, values) {
-  return translate(uiLanguage, text, values);
+  const out = translate(uiLanguage, text, values);
+  return typeof out === "string" ? out.replace(/\bOpensky\b/g, "ReaDive") : out;
 }
 
 function setUiLanguage(locale) {
   uiLanguage = language(locale);
   translateDocument(document, uiLanguage);
+  const nodes = document.createTreeWalker(document.body, 4);
+  for (let node = nodes.nextNode(); node; node = nodes.nextNode()) {
+    if (node.parentElement?.closest("script, style")) continue;
+    if (/\bOpensky\b/.test(node.data))
+      node.data = node.data.replace(/\bOpensky\b/g, "ReaDive");
+  }
+  for (const el of document.querySelectorAll(
+    "[title], [aria-label], [placeholder]",
+  )) {
+    for (const attr of ["title", "aria-label", "placeholder"]) {
+      const val = el.getAttribute(attr);
+      if (val && /\bOpensky\b/.test(val))
+        el.setAttribute(attr, val.replace(/\bOpensky\b/g, "ReaDive"));
+    }
+  }
 }
 
 if (typeof module !== "undefined")

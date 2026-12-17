@@ -11,6 +11,9 @@ let prefs,
   single = false,
   // What stopped the current screen, if something did.
   trouble = "",
+  selectedPresetId = null,
+  selectedMcpClient = "workbuddy",
+  selectedKeyHint = null,
   asked = false,
   token = 0,
   task = 0,
@@ -35,6 +38,7 @@ const heights = {
   local: 0.24,
   key: 0.24,
   server: 0.24,
+  mcp: 0.24,
   access: 0.36,
   shortcut: 0.47,
   practice: 0.56,
@@ -55,6 +59,7 @@ const place = {
   local: "ai",
   key: "ai",
   server: "ai",
+  mcp: "ai",
 };
 const at = (name) => path().indexOf(place[name] || name);
 
@@ -296,56 +301,157 @@ const screens = {
     }, 8000);
   },
   ai() {
-    const way = (kind, icon, title, text, next, badge) =>
+    const openPreset = (id) => {
+      selectedPresetId = id;
+      go("server");
+    };
+    const openMcp = (client) => {
+      selectedMcpClient = client;
+      go("mcp");
+    };
+    const openKey = (serviceNameHint) => {
+      selectedKeyHint = serviceNameHint || null;
+      go("key");
+    };
+    const gridItems = [
+      {
+        title: "Codex",
+        badge: "账号直连",
+        tagKind: "",
+        abbr: "CX",
+        color: "linear-gradient(135deg,#2563eb,#4f46e5)",
+        desc: "登录 ChatGPT / Codex 账号，或改填 OpenAI Key",
+        featured: true,
+        action: () => go("chatgpt"),
+      },
+      {
+        title: "Claude",
+        badge: "强视觉",
+        tagKind: "",
+        abbr: "CL",
+        color: "linear-gradient(135deg,#d97757,#b45309)",
+        desc: "OpenRouter 或兼容中转直连 Claude 视觉模型",
+        action: () => openPreset("claude"),
+      },
+      {
+        title: "AntiGravity",
+        badge: "MCP 联动",
+        tagKind: "mcp",
+        abbr: "AG",
+        color: "linear-gradient(135deg,#7c3aed,#2563eb)",
+        desc: "挂载 ReaDive MCP，成为 AntiGravity 的桌面手脚",
+        action: () => openMcp("antigravity"),
+      },
+      {
+        title: "Gemini",
+        badge: "Live 实时",
+        tagKind: "",
+        abbr: "GM",
+        color: "linear-gradient(135deg,#0284c7,#2563eb)",
+        desc: "支持 Gemini 4 Live 实时语音视觉流与免费 API",
+        action: () => openKey("Google"),
+      },
+      {
+        title: "WorkBuddy",
+        badge: "一键 MCP",
+        tagKind: "mcp",
+        abbr: "WB",
+        color: "linear-gradient(135deg,#0ea5e9,#0d9488)",
+        desc: "一键写入腾讯 WorkBuddy MCP，对话直控电脑",
+        action: () => openMcp("workbuddy"),
+      },
+      {
+        title: "Kimi",
+        badge: "免翻墙",
+        tagKind: "cn",
+        abbr: "KM",
+        color: "linear-gradient(135deg,#0f172a,#334155)",
+        desc: "月之暗面国内直连 · 推荐 kimi-k2.5 强视觉",
+        action: () => openPreset("kimi"),
+      },
+      {
+        title: "通义千问",
+        badge: "免费额度",
+        tagKind: "cn",
+        abbr: "QW",
+        color: "linear-gradient(135deg,#4f46e5,#7c3aed)",
+        desc: "阿里云百炼 Qwen3-VL 国内直连 · 新户送额度",
+        action: () => openPreset("qwen"),
+      },
+      {
+        title: "智谱",
+        badge: "Flash 免费",
+        tagKind: "cn",
+        abbr: "ZP",
+        color: "linear-gradient(135deg,#1d4ed8,#0284c7)",
+        desc: "GLM-4.6V-Flash 视觉免费档，零成本直连体验",
+        action: () => openPreset("zhipu"),
+      },
+      {
+        title: "豆包",
+        badge: "国内高速",
+        tagKind: "cn",
+        abbr: "DB",
+        color: "linear-gradient(135deg,#0891b2,#2563eb)",
+        desc: "字节火山方舟豆包视觉大模型，国内低延迟",
+        action: () => openPreset("doubao"),
+      },
+    ];
+    const tile = (item) =>
       h(
-        "button.way" + (kind ? "." + kind : ""),
-        { onclick: () => go(next) },
-        badge && h("em", null, badge),
-        draw(icon),
-        h("span", null, h("strong", null, title), h("small", null, text)),
+        "button.ai-tile" + (item.featured ? ".featured" : ""),
+        { onclick: item.action },
+        h(
+          ".ai-tile-head",
+          null,
+          h("span.ai-dot", { style: "background:" + item.color }, item.abbr),
+          h("strong", null, item.title),
+          h(
+            "em.ai-tag" + (item.tagKind ? "." + item.tagKind : ""),
+            null,
+            item.badge,
+          ),
+        ),
+        h("small", null, item.desc),
       );
     show(
       copy(
         tr("Choose your AI"),
-        tr(
-          "It reads your screen and works out the steps. You can switch any time.",
-        ),
+        "9 大主流模型与智能体随心切换（国内免翻墙 / 本地 0 元 / MCP 联动均可随时更改）",
         true,
       ),
       h(
-        ".ways.in.d2",
+        ".ai-grid-wrap.in.d2",
         null,
-        way(
-          "big",
-          "chat",
-          tr("Use ChatGPT"),
-          tr(
-            "Sign in with the account you have. Requests count toward your plan.",
+        h(".ai-grid", null, ...gridItems.map(tile)),
+        h(
+          ".ai-extras",
+          null,
+          h(
+            "button.ai-extra",
+            { onclick: () => go("local") },
+            "本地 0 元离线（Qwen3-VL）",
           ),
-          "chatgpt",
-          tr("Best for most people"),
-        ),
-        way(
-          "",
-          "here",
-          tr("Keep it on {computer}", { computer: here() }),
-          tr("Private and free. One 1.9 GB download."),
-          "local",
-        ),
-        way(
-          "",
-          "key",
-          tr("Use an API key"),
-          tr("OpenAI, Google, OpenRouter, Vercel and more."),
-          "key",
-        ),
-        way(
-          "",
-          "server",
-          tr("Connect your own server"),
-          tr("国内直连预设（Kimi / 通义千问 / 智谱 / 硅基流动 / 豆包）或任意 OpenAI 兼容接口。"),
-          "server",
-          tr("国内免翻墙"),
+          h(
+            "button.ai-extra",
+            { onclick: () => openPreset("siliconflow") },
+            "硅基流动",
+          ),
+          h(
+            "button.ai-extra",
+            { onclick: () => openPreset("deepseek") },
+            "DeepSeek",
+          ),
+          h(
+            "button.ai-extra",
+            {
+              onclick: () => {
+                selectedPresetId = null;
+                go("server");
+              },
+            },
+            "其他 API / 自定义",
+          ),
         ),
       ),
       foot(
@@ -359,6 +465,111 @@ const screens = {
           : link(tr("Decide later"), after),
       ),
     );
+  },
+  async mcp() {
+    const mine = token;
+    const isWB = selectedMcpClient === "workbuddy";
+    const title = isWB
+      ? "一键接入腾讯 WorkBuddy（MCP）"
+      : "接入 AntiGravity / Claude Code（MCP）";
+    const subtitle = isWB
+      ? "把 ReaDive 挂载成 WorkBuddy 的“眼睛和手”，在对话框里直接语音或打字操控电脑。"
+      : "把 ReaDive 挂载成 AntiGravity / Claude Code / Cursor 的 MCP 桌面视觉与操控工具。";
+    const statusLine = line("go", "正在检测本机 MCP 配置…", "");
+    const codeBox = h("pre.mcp-code", null, "Loading…");
+    const copyBtn = btn("sec", "复制配置 JSON", null);
+    const mainBtn = primary(isWB ? "一键写入 WorkBuddy 配置" : "继续", null);
+    show(
+      copy(title, subtitle, true),
+      h(
+        ".card.in.d2",
+        null,
+        statusLine,
+        codeBox,
+        h(
+          ".from",
+          null,
+          "内置 10 项桌面工具：截屏看图、局部放大、安全点击（内置中文转账/删除高危拦截）、中文防乱码输入、快捷键、一键开微信/飞书/剪映等。",
+        ),
+      ),
+      foot(
+        link(
+          isWB ? "切换看 AntiGravity 配置" : "切换看 WorkBuddy 配置",
+          () => {
+            selectedMcpClient = isWB ? "antigravity" : "workbuddy";
+            go("mcp");
+          },
+        ),
+        copyBtn,
+        mainBtn,
+      ),
+    );
+    try {
+      const info = await sky.invoke("mcpSetup", "info");
+      if (mine !== token) return;
+      const snippet = JSON.stringify(
+        isWB ? info.configs.workbuddy.json : info.configs.antigravityOrCursor,
+        null,
+        2,
+      );
+      codeBox.textContent = isWB
+        ? `// 写入路径：${info.workbuddyPath}\n${snippet}`
+        : `// AntiGravity / Cursor mcp.json：\n${snippet}\n\n// Claude Code 一行命令：\n${info.configs.claudeCode.command}`;
+      copyBtn.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(snippet);
+          copyBtn.textContent = "已复制！";
+          setTimeout(() => {
+            if (mine === token) copyBtn.textContent = "复制配置 JSON";
+          }, 1800);
+        } catch {}
+      };
+      if (isWB) {
+        if (info.workbuddyInstalled) {
+          statusLine.state("ok", "已接入");
+          statusLine.querySelector("strong").textContent =
+            "WorkBuddy MCP 已就绪";
+          statusLine.querySelector("small").textContent =
+            "配置文件已写入 ~/.workbuddy/mcp.json，重启 WorkBuddy 并在左侧「连接器」看到绿灯即可对话控电脑。";
+          mainBtn.textContent = "继续下一步";
+          mainBtn.onclick = after;
+        } else {
+          statusLine.state("", "未写入");
+          statusLine.querySelector("strong").textContent =
+            "准备写入 ~/.workbuddy/mcp.json";
+          statusLine.querySelector("small").textContent =
+            "会保留你已有的其他 MCP 连接器，仅新增 readive 一项。";
+          mainBtn.onclick = async () => {
+            mainBtn.disabled = true;
+            mainBtn.textContent = "写入中…";
+            try {
+              await sky.invoke("mcpSetup", "install-workbuddy");
+              if (mine === token) go("mcp");
+            } catch (err) {
+              if (mine !== token) return;
+              statusLine.state("no", "失败");
+              statusLine.querySelector("small").textContent = reason(err);
+              mainBtn.disabled = false;
+              mainBtn.textContent = "重试写入";
+            }
+          };
+        }
+      } else {
+        statusLine.state("ok", "已生成");
+        statusLine.querySelector("strong").textContent =
+          "AntiGravity / Claude Code / Cursor 通用配置";
+        statusLine.querySelector("small").textContent =
+          "点击下方「复制配置 JSON」，粘进对应客户端的 MCP 配置后重启即可直接调用 ReaDive。";
+        mainBtn.textContent = "继续下一步";
+        mainBtn.onclick = after;
+      }
+    } catch (err) {
+      if (mine !== token) return;
+      statusLine.state("no", "读取失败");
+      statusLine.querySelector("small").textContent = reason(err);
+      mainBtn.textContent = "继续";
+      mainBtn.onclick = after;
+    }
   },
   async chatgpt() {
     if (trouble) {
@@ -690,17 +901,27 @@ const screens = {
     field.onkeydown = (event) => {
       if (event.key === "Enter" && !next.disabled) next.click();
     };
+    const isGeminiHint = selectedKeyHint === "Google";
     show(
       copy(
-        tr("Paste your API key"),
-        tr(
-          "Opensky works out who it’s from and suggests a model. You’ll find more in Settings.",
-        ),
+        isGeminiHint ? "连接 Google Gemini" : tr("Paste your API key"),
+        isGeminiHint
+          ? "粘贴 Google AI Studio 的 Gemini API Key（AIza...），自动解锁 Gemini 4 Live 实时语音视觉与 Gemini 4 Neon。"
+          : tr(
+              "Opensky works out who it’s from and suggests a model. You’ll find more in Settings.",
+            ),
         true,
       ),
       h(".card.in.d2", null, h(".keyw", null, field, tag), note, below),
-      foot(next),
+      foot(
+        isGeminiHint &&
+          link("去 Google AI Studio 获取免费 Key →", () =>
+            sky.invoke("getKey", "gemini"),
+          ),
+        next,
+      ),
     );
+    selectedKeyHint = null;
     read();
   },
   server() {
@@ -841,12 +1062,24 @@ const screens = {
     const presetNote = h("div.from");
     const presetList =
       typeof ReaDivePresets !== "undefined" ? ReaDivePresets.listPresets() : [];
+    const applyPreset = (p, focusField = true) => {
+      if (!p) return;
+      selectedPresetId = p.id;
+      address.value = p.baseUrl;
+      read();
+      presetNote.replaceChildren(
+        `${p.name}（${p.badge}）· 推荐视觉模型：${p.defaultModel} · ${p.note} `,
+        p.keyUrl &&
+          link("去获取 API Key →", () => sky.invoke("getKey", p.id)),
+      );
+      if (focusField) (p.requiresKey ? key : next).focus();
+    };
     const presetBar =
       presetList.length > 0
         ? h(
             ".from",
             null,
-            "国内免翻墙视觉模型一键填入（选后粘贴 API Key 点连接即可）：",
+            "一键切换模型预设（免翻墙直连，选后贴 Key 点连接即可）：",
             h(
               ".chips",
               null,
@@ -856,14 +1089,7 @@ const screens = {
                   {
                     type: "button",
                     title: p.note,
-                    onclick: () => {
-                      address.value = p.baseUrl;
-                      read();
-                      presetNote.replaceChildren(
-                        `${p.name}（${p.badge}）· 推荐视觉模型：${p.defaultModel} · ${p.note}`,
-                      );
-                      (p.requiresKey ? key : next).focus();
-                    },
+                    onclick: () => applyPreset(p, true),
                   },
                   p.shortName,
                 ),
@@ -871,12 +1097,16 @@ const screens = {
             ),
           )
         : null;
+    const activePreset =
+      selectedPresetId && typeof ReaDivePresets !== "undefined"
+        ? ReaDivePresets.getPreset(selectedPresetId)
+        : null;
     show(
       copy(
-        tr("Connect your own server"),
-        tr(
-          "一键接入 Kimi、通义千问、智谱 GLM-4V、硅基流动、豆包或本地 Ollama，国内免翻墙直连。",
-        ),
+        activePreset ? `连接 ${activePreset.name}` : "连接大模型接口",
+        activePreset
+          ? `已自动填入 ${activePreset.shortName} 官方接口地址，粘贴 API Key 点「连接」即可自动筛选视觉模型。`
+          : "一键接入 Kimi、通义千问、智谱 GLM-4V、豆包、Claude、硅基流动或本地 Ollama。",
         true,
       ),
       h(
@@ -891,8 +1121,15 @@ const screens = {
       ),
       foot(next),
     );
-    if (prefs.customBaseUrl) address.value = prefs.customBaseUrl;
-    read();
+    if (activePreset) {
+      applyPreset(activePreset, false);
+      setTimeout(() => (activePreset.requiresKey ? key : next).focus(), 50);
+    } else if (prefs.customBaseUrl) {
+      address.value = prefs.customBaseUrl;
+      read();
+    } else {
+      read();
+    }
   },
   access() {
     const { input, screen } = prefs.permissions;
