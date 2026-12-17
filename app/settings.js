@@ -93,16 +93,22 @@ window.addEventListener("focus", () => {
   if (page === "access" || page === "main") watchAccess().catch(() => {});
 });
 
+function activeAgentSpec() {
+  return prefs?.activeAgent && typeof ReaDivePresets !== "undefined"
+    ? ReaDivePresets.getAgentSpec(prefs.activeAgent)
+    : null;
+}
 function aiLine() {
-  const mcp = prefs.connectedMcp || [];
-  const brain = !prefs.configured
-    ? tr("Not set up yet")
-    : tr(serviceName(prefs.provider)) +
-      (modelName(prefs.model) ? ", " + modelName(prefs.model) : "");
-  if (mcp.length) {
-    return `MCP: ${mcp.join(" / ")} · 悬浮条: ${brain}`;
+  const agent = activeAgentSpec();
+  if (agent) {
+    const model =
+      agent.models.find((m) => m.id === prefs.activeAgentModel) ||
+      agent.models[0];
+    return agent.name + (model ? ", " + model.name : "");
   }
-  return brain;
+  if (!prefs.configured) return tr("Not set up yet");
+  const name = modelName(prefs.model);
+  return tr(serviceName(prefs.provider)) + (name ? ", " + name : "");
 }
 function aiStatus() {
   const id = prefs.provider;
@@ -160,6 +166,29 @@ const pages = {
     ];
   },
   ai() {
+    const agent = activeAgentSpec();
+    if (agent) {
+      const currentModel =
+        agent.models.find((m) => m.id === prefs.activeAgentModel)?.id ||
+        agent.models[0]?.id ||
+        "";
+      return [
+        section("switch", agent.name, "MCP 已连通", { value: tr("Switch") }),
+        agent.models.length > 0 && h(".lab", null, tr("Model")),
+        agent.models.length > 0 &&
+          choices(
+            tr("Model"),
+            agent.models.map((m, i) => ({
+              value: m.id,
+              title: m.name,
+              detail: m.detail,
+              badge: !i && tr("Suggested"),
+            })),
+            currentModel,
+            attempt((id) => set("activeAgentModel", id)),
+          ),
+      ];
+    }
     const service = serviceFor(prefs.provider);
     const chat = prefs.provider === "chatgpt";
     const list = chat
@@ -177,21 +206,7 @@ const pages = {
     const pair = livePair(prefs.provider);
     const live = isLive(prefs.provider);
     const name = tr(serviceName(prefs.provider));
-    const mcpList = prefs.connectedMcp || [];
     return [
-      h(".lab", null, "外部 Agent（MCP 接入）"),
-      opens(
-        mcpList.length ? `${mcpList.join(" · ")} 已连通` : "接入 AntiGravity / Codex / WorkBuddy",
-        mcpList.length
-          ? "在对应 Agent 对话框内直接指挥控电脑，消耗你的 Agent 额度"
-          : "一键写入或复制 MCP 配置给外部 Agent 使用",
-        () => {
-          closeSettings();
-          sky.invoke("openSetup", "mcp:antigravity").catch(fail);
-        },
-        { value: mcpList.length ? "已连通" : "去配置" },
-      ),
-      h(".lab", null, "顶部悬浮条语音大脑"),
       section(
         "switch",
         name,

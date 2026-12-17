@@ -122,9 +122,9 @@ function waitForEnterRelease(held, options) {
   return waitForRelease(held, [13], options);
 }
 
-// Deliberate mouse/trackpad movement thresholds (in logical px) so palm brush,
-// micro-jitter, or window switches never falsely trigger "You took control".
-const takeoverLimits = { sensitive: 18, standard: 28, controller: 48 };
+// Deliberate mouse/trackpad movement thresholds (in logical px, ~0.3cm on Retina)
+// so desk vibration never triggers takeover while a real ~0.3cm hand move stops immediately.
+const takeoverLimits = { sensitive: 14, standard: 22, controller: 40 };
 function takeoverThreshold(mode) {
   return typeof mode === "string" && Object.hasOwn(takeoverLimits, mode)
     ? takeoverLimits[mode]

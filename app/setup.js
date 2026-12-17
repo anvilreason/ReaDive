@@ -302,10 +302,22 @@ const spoken = () => prefs.voice;
 
 const screens = {
   home() {
-    const providerLabel = prefs.configured
-      ? tr(serviceName(prefs.provider)) +
-        (prefs.model ? " · " + modelName(prefs.model) : "")
-      : "未连接 AI";
+    const activeAgent =
+      prefs.activeAgent && typeof ReaDivePresets !== "undefined"
+        ? ReaDivePresets.getAgentSpec(prefs.activeAgent)
+        : null;
+    const activeAgentModelName = activeAgent
+      ? (
+          activeAgent.models.find((m) => m.id === prefs.activeAgentModel) ||
+          activeAgent.models[0]
+        )?.name || ""
+      : "";
+    const providerLabel = activeAgent
+      ? activeAgent.name + (activeAgentModelName ? " · " + activeAgentModelName : "")
+      : prefs.configured
+        ? tr(serviceName(prefs.provider)) +
+          (prefs.model ? " · " + modelName(prefs.model) : "")
+        : "未连接 AI";
     const { mic, input, screen } = prefs.permissions || {};
     const allGranted =
       (prefs.voice === false || mic === "ready") &&
@@ -337,22 +349,20 @@ const screens = {
         null,
         tile(
           "当前模型 / Agent",
-          prefs.configured ? "已连接" : "待配置",
-          prefs.configured ? "ok" : "warn",
+          activeAgent || prefs.configured ? "已连接" : "待配置",
+          activeAgent || prefs.configured ? "ok" : "warn",
           providerLabel,
-          "切换 Codex、Claude、Gemini、Kimi、DeepSeek、通义千问等",
+          "切换 Codex、Claude、AntiGravity、Kimi、DeepSeek、通义千问等",
           () => go("ai"),
         ),
         tile(
           "MCP 接入（外部 Agent）",
-          prefs.connectedMcp?.length ? `已连通 ${prefs.connectedMcp.length} 个` : "支持复制",
+          activeAgent ? "当前已选" : "支持复制",
           "ok",
-          prefs.connectedMcp?.length
-            ? prefs.connectedMcp.join(" · ")
-            : "WorkBuddy / AntiGravity / Codex",
-          prefs.connectedMcp?.length
-            ? "在对应 Agent 对话框里可直接指挥控电脑，消耗你自己的额度"
-            : "一键写入或复制 MCP 配置，用你自己的 Agent 额度控电脑",
+          activeAgent ? activeAgent.name : "选择并复制对应 Agent MCP",
+          activeAgent
+            ? "已切换为当前唯一接入供应商，点击可切换或复制 MCP 配置"
+            : "点击选择要接入的 Agent，复制或写入后自动切换为当前供应商",
           () => go("mcp"),
         ),
         tile(
@@ -900,7 +910,9 @@ const screens = {
       copyBtn.onclick = async () => {
         try {
           await navigator.clipboard.writeText(copyPayload);
-          copyBtn.textContent = "已复制配置！";
+          await sky.invoke("mcpSetup", "activate", currentKey).catch(() => {});
+          prefs = await sky.invoke("settings").catch(() => prefs);
+          copyBtn.textContent = "已复制并切换！";
           setTimeout(() => {
             if (mine === token) copyBtn.textContent = "一键复制 MCP 配置";
           }, 1800);

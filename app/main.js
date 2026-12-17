@@ -485,6 +485,7 @@ function change(name, value) {
   write(next);
   if (name === "automaticUpdates") updates.schedule(value);
   if (name === "show") applyPresence();
+  if (name === "edgeDock" && value) snapBar();
   // These shape a session, so the next request starts a new one.
   if (
     ["language", "preferences", "speed", "localVoice", "voice"].includes(name)
@@ -492,28 +493,6 @@ function change(name, value) {
     stop();
   refreshSettings();
   return settings();
-}
-function detectConnectedMcp() {
-  const { buildClientConfigs } = require("./mcp/server");
-  const binPath = path.join(__dirname, "../bin/readive-mcp.js");
-  const configs = buildClientConfigs(binPath);
-  const connected = [];
-  const hasJsonServer = (p) => {
-    try {
-      const parsed = JSON.parse(fs.readFileSync(p, "utf8"));
-      return Boolean(parsed?.mcpServers?.readive);
-    } catch {
-      return false;
-    }
-  };
-  if (hasJsonServer(configs.antigravity.configPath)) connected.push("AntiGravity");
-  if (hasJsonServer(configs.workbuddy.configPath)) connected.push("WorkBuddy");
-  if (hasJsonServer(configs.claudeCode.configPath)) connected.push("Claude Code");
-  try {
-    const toml = fs.readFileSync(configs.codex.configPath, "utf8");
-    if (/\[mcp_servers\.readive\]/.test(toml)) connected.push("Codex");
-  } catch {}
-  return connected;
 }
 function settings() {
   if (waylandOnly)
@@ -556,7 +535,8 @@ function settings() {
     shortcutFixed: !!driver.gnome,
     show: config.show || "both",
     edgeDock: !!config.edgeDock,
-    connectedMcp: detectConnectedMcp(),
+    activeAgent: config.activeAgent || "",
+    activeAgentModel: config.activeAgentModel || "",
     startAtLogin: loginStatus.enabled,
     startAtLoginAvailable: loginStatus.available,
     startAtLoginError: loginStatus.error,
@@ -762,6 +742,10 @@ handle("connect", async (choice) => {
     connection === "openrouter" &&
     !whisper &&
     !!routerList?.find((m) => m.id === model)?.audio;
+  // Switching via API Key or ChatGPT replaces any previous Agent selection so only
+  // ONE active provider is ever shown at a time.
+  next.activeAgent = "";
+  next.activeAgentModel = "";
   next.onboarded = !!config.onboarded;
   const before = reviewMode();
   write(next);
@@ -888,11 +872,41 @@ handle("testAccess", async () => {
   return state;
 });
 const layout = new BarBounds();
+let snapping = false;
+let snapTimer;
+function snapBar() {
+  if (!bar || bar.isDestroyed() || !config.edgeDock) return;
+  const current = bar.getBounds();
+  const snapped = layout.snap(screen, current);
+  snapping = true;
+  try {
+    bar.setBounds({
+      x: snapped.x,
+      y: snapped.y,
+      width: snapped.width,
+      height: snapped.height,
+    });
+    if (mac) bar.invalidateShadow();
+  } finally {
+    setTimeout(() => {
+      snapping = false;
+    }, 60);
+  }
+  ui("dockPos", snapped.dock);
+}
 function position(size) {
   const bounds = bar.getBounds();
   const next = layout.fit(screen, bounds, size);
-  if (Object.keys(next).some((key) => next[key] !== bounds[key]))
-    bar.setBounds(next);
+  if (Object.keys(next).some((key) => next[key] !== bounds[key])) {
+    snapping = true;
+    try {
+      bar.setBounds(next);
+    } finally {
+      setTimeout(() => {
+        snapping = false;
+      }, 60);
+    }
+  }
   // macOS draws the shadow from the shape of the window's contents.
   if (mac) bar.invalidateShadow();
 }
@@ -1134,6 +1148,8 @@ function arm() {
       // Only deliberate mouse/trackpad movement beyond the threshold triggers takeover.
       // Ignore stray keypresses, focus shifts, or non-command background activity.
       if (moved(current)) {
+        epoch++;
+        guard.controller.abort();
         live?.interrupt();
         finish(tr("Paused. You took over."), "paused");
       }
@@ -1312,8 +1328,10 @@ async function execute(steps, localOnly, resolveStep) {
       if (token !== epoch || tookOver) return;
       if (movedDeliberately(last, cur, config.pointerMode)) {
         tookOver = true;
+        epoch++;
         guard.controller.abort();
         live?.interrupt();
+        finish(tr("Paused. You took over."), "paused");
       }
     } catch {
       // Ignore transient cursor read failures during shutdown.
@@ -1709,14 +1727,29 @@ const links = {
 handle("getKey", (id) => {
   if (Object.hasOwn(links, id)) return shell.openExternal(links[id]);
 });
-handle("mcpSetup", (action) => {
+handle("mcpSetup", (action, clientKey) => {
   const { buildClientConfigs } = require("./mcp/server");
+  const { getAgentSpec } = require("./cn-presets");
   const binPath = path.join(__dirname, "../bin/readive-mcp.js");
   const configs = buildClientConfigs(binPath);
   const wbPath = configs.workbuddy.configPath;
   const agPath = configs.antigravity.configPath;
   const ccPath = configs.claudeCode.configPath;
   const codexPath = configs.codex.configPath;
+  const activateAgent = (key) => {
+    const spec = getAgentSpec(key);
+    if (!spec) return null;
+    const model =
+      config.activeAgent === spec.id && config.activeAgentModel
+        ? config.activeAgentModel
+        : spec.models[0]?.id || "";
+    write({ ...config, activeAgent: spec.id, activeAgentModel: model });
+    refreshSettings();
+    return { activeAgent: spec.id, activeAgentModel: model };
+  };
+  if (action === "activate") {
+    return activateAgent(clientKey);
+  }
   const readJsonConfig = (targetPath) => {
     try {
       const parsed = JSON.parse(fs.readFileSync(targetPath, "utf8"));
@@ -1759,13 +1792,19 @@ handle("mcpSetup", (action) => {
     return { ok: true, installed: true, verified: true, path: targetPath, configs };
   };
   if (action === "install-workbuddy") {
-    return installInto(wbPath, configs.workbuddy.json.mcpServers.readive);
+    const res = installInto(wbPath, configs.workbuddy.json.mcpServers.readive);
+    activateAgent("workbuddy");
+    return res;
   }
   if (action === "install-antigravity") {
-    return installInto(agPath, configs.antigravity.json.mcpServers.readive);
+    const res = installInto(agPath, configs.antigravity.json.mcpServers.readive);
+    activateAgent("antigravity");
+    return res;
   }
   if (action === "install-claude-code") {
-    return installInto(ccPath, configs.claudeCode.json.mcpServers.readive);
+    const res = installInto(ccPath, configs.claudeCode.json.mcpServers.readive);
+    activateAgent("claude-code");
+    return res;
   }
   if (action === "install-codex") {
     const cur = readCodexConfig();
@@ -1780,7 +1819,7 @@ handle("mcpSetup", (action) => {
     if (!verify.installed) {
       throw Error("写入后校验失败：~/.codex/config.toml 未检测到 [mcp_servers.readive]。");
     }
-    refreshSettings();
+    activateAgent("codex");
     return { ok: true, installed: true, verified: true, path: codexPath, configs };
   }
   const wb = readJsonConfig(wbPath);
@@ -2142,6 +2181,7 @@ async function run(input) {
         finish(tr("Couldn’t find that on your screen."), "reply");
         return;
       }
+      arm();
       const client = connect();
       const request = client.ask(input);
       // Realtime starts its own epoch synchronously inside ask().
@@ -2293,6 +2333,13 @@ else
       // Clicking outside the bar/settings dropdown automatically collapses it
       // back into the slim Dynamic-Island-like top bar.
       ui("collapse");
+    });
+    bar.on("move", () => {
+      if (snapping || !config.edgeDock) return;
+      clearTimeout(snapTimer);
+      snapTimer = setTimeout(() => {
+        if (!snapping && config.edgeDock) snapBar();
+      }, 160);
     });
     bar.setBounds(layout.place(primary().workArea, null));
     if (process.platform === "win32")

@@ -362,6 +362,7 @@ class Subscription {
       if (this.closed || g !== this.generation) return;
       audio = null;
     }
+    this.arm();
     this.status("Looking…");
     const url = await this.frame();
     if (this.closed || g !== this.generation) return;

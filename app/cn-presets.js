@@ -350,8 +350,103 @@
     return null;
   }
 
+  // Standardized 10-provider Agent catalog with each provider's mainstream models.
+  const AGENT_CATALOG = {
+    codex: {
+      id: "codex",
+      name: "Codex（ChatGPT）",
+      models: [
+        { id: "gpt-6.1-terra", name: "GPT-6.1 Terra", detail: "速度快，视觉精准（推荐）" },
+        { id: "gpt-6.2-sol", name: "GPT-6.2 Sol", detail: "更擅长复杂多步长任务" },
+        { id: "gpt-6.3-astra", name: "GPT-6.3 Astra", detail: "旗舰推理能力" },
+      ],
+    },
+    "claude-code": {
+      id: "claude-code",
+      name: "Claude（Claude Code）",
+      models: [
+        { id: "claude-sonnet-4.6", name: "Claude Sonnet 4.6", detail: "代码与桌面操控均衡旗舰（推荐）" },
+        { id: "claude-opus-4.6", name: "Claude Opus 4.6", detail: "深度复杂推理旗舰" },
+        { id: "claude-haiku-4.5", name: "Claude Haiku 4.5", detail: "极速低延迟响应" },
+      ],
+    },
+    antigravity: {
+      id: "antigravity",
+      name: "AntiGravity（Gemini）",
+      models: [
+        { id: "gemini-3.1-pro", name: "Gemini 3.1 Pro", detail: "多模态看屏与推理旗舰（推荐）" },
+        { id: "gemini-3-flash", name: "Gemini 3 Flash", detail: "高性价比极速响应" },
+        { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro", detail: "稳定通用视觉主力" },
+      ],
+    },
+    workbuddy: {
+      id: "workbuddy",
+      name: "WorkBuddy",
+      models: [
+        { id: "hunyuan-vision", name: "腾讯混元 Vision", detail: "国内高速视觉主力（推荐）" },
+        { id: "hunyuan-turbo-vision", name: "混元 Turbo Vision", detail: "极速响应档" },
+        { id: "deepseek-v3", name: "DeepSeek-V3", detail: "高性价比通用模型" },
+      ],
+    },
+    kimi: {
+      id: "kimi",
+      name: "Kimi",
+      models: [
+        { id: "kimi-k2.5", name: "Kimi K2.5", detail: "月之暗面最新多模态旗舰（推荐）" },
+        { id: "moonshot-v1-8k-vision-preview", name: "Moonshot V1 Vision", detail: "轻量视觉模型" },
+      ],
+    },
+    deepseek: {
+      id: "deepseek",
+      name: "DeepSeek",
+      models: [
+        { id: "deepseek-flash", name: "DeepSeek Flash", detail: "低成本极速多模态（推荐）" },
+        { id: "deepseek-chat", name: "DeepSeek-V3", detail: "通用推理主力" },
+      ],
+    },
+    qwen: {
+      id: "qwen",
+      name: "通义千问",
+      models: [
+        { id: "qwen3-vl-plus", name: "Qwen3-VL-Plus", detail: "阿里云百炼视觉主力（推荐）" },
+        { id: "qwen-vl-max-latest", name: "Qwen-VL-Max", detail: "最强中文看屏旗舰" },
+      ],
+    },
+    zhipu: {
+      id: "zhipu",
+      name: "智谱清言",
+      models: [
+        { id: "glm-4.6v-flash", name: "GLM-4.6V-Flash", detail: "免费高速视觉档（推荐）" },
+        { id: "glm-4v-plus-0111", name: "GLM-4V-Plus", detail: "高精度视觉模型" },
+      ],
+    },
+    doubao: {
+      id: "doubao",
+      name: "豆包",
+      models: [
+        { id: "doubao-1-5-vision-pro-32k-250115", name: "豆包 1.5 Vision Pro", detail: "火山方舟主力视觉模型（推荐）" },
+        { id: "doubao-seed-1.6-vision", name: "豆包 Seed 1.6 Vision", detail: "新一代多模态模型" },
+      ],
+    },
+    xiaomi: {
+      id: "xiaomi",
+      name: "小米 MiLM",
+      models: [
+        { id: "mimo-v2.6-pro", name: "MiMo V2.6 Pro", detail: "小米开放平台旗舰（推荐）" },
+        { id: "mimo-v2.6-flash", name: "MiMo V2.6 Flash", detail: "轻量极速档" },
+      ],
+    },
+  };
+
+  function getAgentSpec(id) {
+    if (!id) return null;
+    return AGENT_CATALOG[String(id).trim().toLowerCase()] || null;
+  }
+
   return {
     CN_PRESETS,
+    AGENT_CATALOG,
+    getAgentSpec,
     listPresets,
     listCloudPresets,
     getPreset,

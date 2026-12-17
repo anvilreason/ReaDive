@@ -38,18 +38,22 @@
 .orb-dot {
   border: 2px solid var(--color-surface-solid);
   border-radius: 50%;
-  bottom: -2px;
+  bottom: 2px;
   display: none;
-  height: 10px;
+  height: 9px;
   position: absolute;
-  right: -2px;
-  width: 10px;
+  right: 2px;
+  width: 9px;
 }
+/* Pure full-bleed circular orb when docked to an edge (no clunky outer border) */
 #bar.docked {
-  border-radius: 999px;
+  background: transparent;
+  border-radius: 50%;
+  box-shadow: none;
 }
 #bar.docked #command {
   gap: 0;
+  height: 42px;
   justify-content: center;
   padding: 0;
 }
@@ -57,20 +61,34 @@
   display: none !important;
 }
 #bar.docked #appBtn {
-  height: 32px;
-  width: 32px;
+  border-radius: inherit;
+  height: 42px;
+  overflow: hidden;
+  width: 42px;
 }
 #bar.docked #command img {
-  height: 30px;
-  width: 30px;
+  border-radius: inherit;
+  height: 42px;
+  object-fit: cover;
+  width: 42px;
 }
-#bar.docked .orb-dot {
-  background: var(--color-ok);
-  display: block;
+/* Sleek folded-corner silhouettes when magnetically snapped into one of the 4 screen corners */
+#bar.docked.corner-tl {
+  border-radius: 6px 14px 28px 14px;
+}
+#bar.docked.corner-tr {
+  border-radius: 14px 6px 14px 28px;
+}
+#bar.docked.corner-bl {
+  border-radius: 14px 28px 14px 6px;
+}
+#bar.docked.corner-br {
+  border-radius: 28px 14px 6px 14px;
 }
 #bar.docked.listening .orb-dot {
   animation: orbPulse 1.6s ease-in-out infinite;
   background: var(--color-ice);
+  display: block;
 }
 @keyframes orbPulse {
   0%,

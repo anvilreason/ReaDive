@@ -40,22 +40,52 @@ test("deliberate pointer movement ignores small trackpad jitter and triggers on 
     watchDeliberatePointerMove,
   } = require("../app/input-guard");
 
-  assert.equal(takeoverThreshold(undefined), 28);
-  assert.equal(takeoverThreshold("standard"), 28);
-  assert.equal(takeoverThreshold("sensitive"), 18);
-  assert.equal(takeoverThreshold("controller"), 48);
+  assert.equal(takeoverThreshold(undefined), 22);
+  assert.equal(takeoverThreshold("standard"), 22);
+  assert.equal(takeoverThreshold("sensitive"), 14);
+  assert.equal(takeoverThreshold("controller"), 40);
 
   const watch = watchDeliberatePointerMove();
   assert.equal(watch({ x: 500, y: 500 }), false);
-  // Small jitter / palm brush (up to 28px) must NOT trigger takeover
-  assert.equal(watch({ x: 510, y: 505 }), false);
-  assert.equal(watch({ x: 520, y: 515 }), false);
-  assert.equal(watch({ x: 528, y: 500 }), false);
-  // Deliberate slide beyond 28px immediately triggers takeover
-  assert.equal(watch({ x: 529, y: 500 }), true);
+  // Small desk vibration / micro-jitter (up to 22px) must NOT trigger takeover
+  assert.equal(watch({ x: 506, y: 504 }), false);
+  assert.equal(watch({ x: 522, y: 500 }), false);
+  // Deliberate ~0.3cm mouse slide beyond 22px immediately triggers takeover
+  assert.equal(watch({ x: 523, y: 500 }), true);
 
-  assert.equal(movedDeliberately({ x: 100, y: 100 }, { x: 115, y: 110 }), false);
-  assert.equal(movedDeliberately({ x: 100, y: 100 }, { x: 130, y: 100 }), true);
+  assert.equal(movedDeliberately({ x: 100, y: 100 }, { x: 112, y: 108 }), false);
+  assert.equal(movedDeliberately({ x: 100, y: 100 }, { x: 125, y: 100 }), true);
+});
+
+test("edge/corner magnetic snap pins to 4 edges across main screen and folds only in small corner pockets", () => {
+  const { snapToEdgeOrCorner } = require("../app/bar-bounds");
+  const area = { x: 0, y: 25, width: 1440, height: 875 };
+
+  // Center-left snaps to left edge (never stays stranded in the middle)
+  const left = snapToEdgeOrCorner(area, { x: 260, y: 400, width: 240, height: 42 });
+  assert.equal(left.dock, "edge-left");
+  assert.equal(left.x, 2);
+
+  // Center-right snaps to right edge
+  const right = snapToEdgeOrCorner(area, { x: 1100, y: 450, width: 240, height: 42 });
+  assert.equal(right.dock, "edge-right");
+  assert.equal(right.x, 1440 - 240 - 2);
+
+  // Near top edge (outside small corner pocket) snaps to top edge
+  const top = snapToEdgeOrCorner(area, { x: 400, y: 120, width: 240, height: 42 });
+  assert.equal(top.dock, "edge-top");
+
+  // Near bottom edge snaps to bottom edge
+  const bottom = snapToEdgeOrCorner(area, { x: 500, y: 780, width: 240, height: 42 });
+  assert.equal(bottom.dock, "edge-bottom");
+
+  // Inside small top-left corner pocket (diagonal dist <= 115px) folds into corner-tl
+  const tl = snapToEdgeOrCorner(area, { x: 10, y: 30, width: 42, height: 42 });
+  assert.equal(tl.dock, "corner-tl");
+
+  // Inside small bottom-right corner pocket folds into corner-br
+  const br = snapToEdgeOrCorner(area, { x: 1380, y: 845, width: 42, height: 42 });
+  assert.equal(br.dock, "corner-br");
 });
 
 test("speech front-end detects normal/soft voice and normalizes quiet PCM16 clips", () => {

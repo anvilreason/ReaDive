@@ -39,7 +39,23 @@ video.muted = true;
 let size = { width: 240, height: 42 },
   shrink,
   docked = false,
+  dockPos = "edge-top",
   dockTimer;
+const DOCK_CLASSES = [
+  "edge-top",
+  "edge-bottom",
+  "edge-left",
+  "edge-right",
+  "corner-tl",
+  "corner-tr",
+  "corner-bl",
+  "corner-br",
+];
+function applyDockPos(pos) {
+  dockPos = pos || "edge-top";
+  panel.classList.remove(...DOCK_CLASSES);
+  if (DOCK_CLASSES.includes(dockPos)) panel.classList.add(dockPos);
+}
 function canDock() {
   return (
     !!prefs?.edgeDock &&
@@ -65,6 +81,7 @@ function syncDock(immediate = false) {
   if (immediate) {
     docked = true;
     panel.classList.add("docked");
+    applyDockPos(dockPos);
     fit();
     return;
   }
@@ -72,12 +89,13 @@ function syncDock(immediate = false) {
     if (!canDock()) return;
     docked = true;
     panel.classList.add("docked");
+    applyDockPos(dockPos);
     fit();
-  }, 2200);
+  }, 2600);
 }
 const measure = document.createElement("canvas").getContext("2d");
 function wantedWidth() {
-  if (docked && canDock()) return 52;
+  if (docked && canDock()) return 42;
   if (!$("sheet").hidden || !$("settings").hidden) return 352;
   if (mode === "idle" && (!hint || input.value))
     return over || input.value ? 320 : 240;
@@ -599,6 +617,9 @@ sky.on("ui", async (name, data) => {
         closeSheet();
         refresh();
       }
+      break;
+    case "dockPos":
+      applyDockPos(data);
       break;
     case "focus":
       if ($("settings").hidden) input.focus();
