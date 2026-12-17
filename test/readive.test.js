@@ -1,0 +1,254 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { PassThrough } = require("node:stream");
+
+const {
+  listPresets,
+  getPreset,
+  resolvePresetFromEnv,
+} = require("../app/cn-presets");
+const { local, withoutCommandPrefix, validate } = require("../app/commands");
+const { cost, named } = require("../app/controls/cost");
+const { hasNonAscii, pasteTextSafely } = require("../app/cn-type");
+const { selectProvider, parse } = require("../app/headless/cli");
+const { createMcpServer } = require("../app/mcp/server");
+
+test("ReaDive China-direct vision presets resolve aliases and env keys", () => {
+  const presets = listPresets();
+  assert.ok(presets.length >= 7);
+  assert.equal(getPreset("kimi").baseUrl, "https://api.moonshot.cn/v1");
+  assert.equal(getPreset("moonshot").id, "kimi");
+  assert.equal(getPreset("bailian").id, "qwen");
+  assert.equal(getPreset("glm").id, "zhipu");
+  assert.equal(getPreset("local").id, "ollama");
+
+  const resolved = resolvePresetFromEnv({ MOONSHOT_API_KEY: "sk-kimi-test" });
+  assert.equal(resolved.preset.id, "kimi");
+  assert.equal(resolved.key, "sk-kimi-test");
+  assert.equal(resolved.model, "kimi-k2.5");
+});
+
+test("ReaDive Chinese local commands and domestic app allowlist", () => {
+  assert.equal(withoutCommandPrefix("Hey ReaDive, open Chrome"), "open Chrome");
+  assert.equal(withoutCommandPrefix("你好，瑞潜，打开微信"), "打开微信");
+
+  assert.deepEqual(local("打开微信", "zh-Hans"), {
+    action: "open",
+    text: "wechat",
+  });
+  assert.deepEqual(local("帮我打开飞书软件", "zh-Hans"), {
+    action: "open",
+    text: "feishu",
+  });
+  assert.deepEqual(local("打开剪映", "zh-Hans"), {
+    action: "open",
+    text: "jianying",
+  });
+  assert.deepEqual(local("打开下载目录", "zh-Hans"), {
+    action: "open",
+    text: "downloads",
+  });
+  assert.deepEqual(local("输入 你好世界", "zh-Hans"), {
+    action: "type",
+    text: "你好世界",
+  });
+  assert.deepEqual(local("标注 发送按钮", "zh-Hans"), {
+    action: "label",
+    text: "发送按钮",
+    x: 500,
+    y: 400,
+  });
+  assert.deepEqual(local("向下滚一点", "zh-Hans"), {
+    action: "scroll",
+    dy: 600,
+  });
+  assert.deepEqual(local("复制", "zh-Hans"), {
+    action: "press",
+    text: "primary+c",
+  });
+
+  const validated = validate([{ action: "open", text: "微信", effect: "none" }]);
+  assert.equal(validated[0].text, "wechat");
+});
+
+test("ReaDive Chinese high-risk action safety guard catches domestic actions", () => {
+  assert.equal(named("确认转账"), "pay");
+  assert.equal(named("发红包"), "pay");
+  assert.equal(named("立即支付"), "pay");
+  assert.equal(named("彻底删除"), "delete");
+  assert.equal(named("清空聊天记录"), "delete");
+  assert.equal(named("解散群"), "delete");
+  assert.equal(named("发朋友圈"), "send");
+  assert.equal(named("群发消息"), "send");
+  assert.equal(named("同意并继续"), "agree");
+
+  assert.equal(
+    cost(
+      { action: "press", text: "enter", effect: "none" },
+      { app: { id: "com.tencent.WeWorkMac" }, platform: "darwin" },
+    ),
+    null,
+  );
+  assert.equal(
+    cost(
+      { action: "press", text: "enter", effect: "none" },
+      { app: { id: "com.tencent.wecom" }, platform: "darwin" },
+    ),
+    "send",
+  );
+  assert.equal(
+    cost(
+      { action: "press", text: "enter", effect: "none" },
+      { app: { id: "com.tencent.workbuddy" }, platform: "darwin" },
+    ),
+    "send",
+  );
+});
+
+test("ReaDive Chinese clipboard lossless paste saves, pastes, and restores", async () => {
+  assert.equal(hasNonAscii("hello 123"), false);
+  assert.equal(hasNonAscii("你好 ReaDive"), true);
+
+  let clipboard = "原始内容";
+  const events = [];
+  const ok = await pasteTextSafely("测试中文输入", {
+    platform: "darwin",
+    delay: async () => {},
+    exec: async (file, _args, input) => {
+      if (file.endsWith("pbpaste")) {
+        events.push("read");
+        return clipboard;
+      }
+      if (file.endsWith("pbcopy")) {
+        events.push("write:" + input);
+        clipboard = input;
+        return "";
+      }
+      throw Error("unexpected exec " + file);
+    },
+    sendPaste: async () => {
+      events.push("paste:" + clipboard);
+    },
+  });
+
+  assert.equal(ok, true);
+  assert.deepEqual(events, [
+    "read",
+    "write:测试中文输入",
+    "paste:测试中文输入",
+    "write:原始内容",
+  ]);
+  assert.equal(clipboard, "原始内容");
+});
+
+test("ReaDive CLI supports --preset for domestic vision models and Ollama", () => {
+  const parsed = parse(["--preset", "kimi", "帮我打开微信"]);
+  assert.equal(parsed.preset, "kimi");
+  assert.equal(parsed.request, "帮我打开微信");
+
+  const kimi = selectProvider(
+    { preset: "kimi" },
+    { MOONSHOT_API_KEY: "sk-kimi-123" },
+  );
+  assert.equal(kimi.id, "custom");
+  assert.equal(kimi.preset, "kimi");
+  assert.equal(kimi.model, "kimi-k2.5");
+  assert.equal(kimi.options.baseUrl, "https://api.moonshot.cn/v1");
+
+  const ollama = selectProvider({ preset: "ollama" }, {});
+  assert.equal(ollama.preset, "ollama");
+  assert.equal(ollama.model, "qwen3-vl:2b-instruct");
+  assert.equal(ollama.options.baseUrl, "http://127.0.0.1:11434/v1");
+});
+
+test("ReaDive MCP Server handles protocol, screenshot, safety guard, and stdio", async () => {
+  const actions = [];
+  const fakeScreen = {
+    bounds: async () => ({ x: 0, y: 0, width: 1440, height: 900 }),
+    cursor: async () => ({ x: 100, y: 200 }),
+    frame: async () => "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+    crop: async () => "data:image/png;base64,iVBORw0KGgo=",
+  };
+  const fakeRunner = {
+    act: async (steps) => {
+      actions.push(...steps);
+      return "";
+    },
+  };
+
+  const server = createMcpServer({
+    platform: "darwin",
+    env: { MOONSHOT_API_KEY: "sk-test" },
+    screen: fakeScreen,
+    runner: fakeRunner,
+  });
+
+  // 1. initialize
+  const init = await server.handleMessage({
+    jsonrpc: "2.0",
+    id: 1,
+    method: "initialize",
+    params: { protocolVersion: "2024-11-05" },
+  });
+  assert.equal(init.result.serverInfo.name, "readive-mcp");
+  assert.equal(init.result.protocolVersion, "2024-11-05");
+
+  // 2. tools/list
+  const listed = await server.handleMessage({
+    jsonrpc: "2.0",
+    id: 2,
+    method: "tools/list",
+  });
+  assert.equal(listed.result.tools.length, 10);
+
+  // 3. desktop_screenshot returns MCP image + metadata
+  const shot = await server.callTool("desktop_screenshot");
+  assert.equal(shot.content[0].type, "image");
+  assert.equal(shot.content[0].mimeType, "image/jpeg");
+
+  // 4. desktop_click blocks Chinese high-risk button without confirm
+  const blocked = await server.callTool("desktop_click", {
+    x: 500,
+    y: 600,
+    target_label: "确认转账",
+  });
+  assert.equal(blocked.isError, true);
+  assert.match(blocked.content[0].text, /安全护栏已拦截/);
+  assert.equal(actions.length, 0);
+
+  // 5. desktop_click executes when confirm: true
+  const allowed = await server.callTool("desktop_click", {
+    x: 500,
+    y: 600,
+    target_label: "确认转账",
+    confirm: true,
+  });
+  assert.equal(allowed.isError, undefined);
+  assert.equal(actions.length, 1);
+  assert.equal(actions[0].action, "click");
+
+  // 6. desktop_open_app opens Chinese alias
+  await server.callTool("desktop_open_app", { app: "微信" });
+  assert.equal(actions[1].action, "open");
+  assert.equal(actions[1].text, "wechat");
+
+  // 7. desktop_doctor includes WorkBuddy MCP config
+  const doc = await server.callTool("desktop_doctor");
+  const parsedDoc = JSON.parse(doc.content[0].text);
+  assert.match(parsedDoc.mcpConfigs.workbuddy.configPath, /\.workbuddy/);
+  assert.equal(
+    parsedDoc.presets.find((p) => p.id === "kimi").configured,
+    true,
+  );
+
+  // 8. stdio newline JSON-RPC round-trip
+  const stdin = new PassThrough();
+  const stdout = new PassThrough();
+  const chunks = [];
+  stdout.on("data", (c) => chunks.push(c.toString("utf8")));
+  server.startStdio({ stdin, stdout });
+  stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 9, method: "ping" }) + "\n");
+  await new Promise((r) => setTimeout(r, 30));
+  const reply = JSON.parse(chunks.join("").trim());
+  assert.deepEqual(reply, { jsonrpc: "2.0", id: 9, result: {} });
+});
