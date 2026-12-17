@@ -1,5 +1,6 @@
 const { conversation } = require("./conversation");
 const { Speech, noTranscript } = require("./speech");
+const { classifySpeech, isSideTalkReply } = require("./intent-filter");
 const { readMessage, IncompleteResponseError } = require("./chat-stream");
 const { instructions } = require("./realtime");
 const { tool, validate, LocalCommands } = require("./commands");
@@ -67,8 +68,12 @@ class ChatCompletions {
     this.rate = this.constructor.rate;
     this.speech = new Speech(
       () => {
-        this.interrupt();
-        this.status("Listening…");
+        if (!this.speech?.recognize) {
+          this.interrupt();
+          this.status("Listening…");
+        } else if (!this.turn) {
+          this.status("Listening…");
+        }
       },
       (audio, pending) => this.ask(null, audio, pending),
       this.prepare,
@@ -81,19 +86,37 @@ class ChatCompletions {
   }
   async ask(text, audio, pending) {
     if (this.closed) return;
-    this.turn?.abort();
     const { label } = this.constructor;
     const endpoint = this.constructor.endpoint ?? this.endpoint;
+    const localSpeech = Boolean(audio && this.speech.recognize);
+    const prevTurn = this.turn;
+    if (!localSpeech) prevTurn?.abort();
     const turn = pending?.controller ?? new AbortController();
-    this.turn = turn;
+    if (!localSpeech) this.turn = turn;
     try {
-      if (audio && this.speech.recognize) {
-        this.arm();
-        this.status("Transcribing locally…");
+      if (localSpeech) {
+        if (!prevTurn) this.status("Transcribing locally…");
         text = await this.speech.transcript(audio, turn.signal, pending);
         if (turn.signal.aborted) return;
-        if (!text) return noTranscript(this);
+        if (!text) {
+          if (prevTurn) return;
+          return noTranscript(this);
+        }
+        const intent = classifySpeech(text);
+        if (intent.kind === "empty" || intent.kind === "chatter") {
+          if (!prevTurn) this.status("已忽略旁白 · 随时继续");
+          return;
+        }
+        if (intent.kind === "stop") {
+          this.interrupt();
+          this.done("已暂停当前任务，随时说「继续」恢复。");
+          return;
+        }
+        prevTurn?.abort();
+        this.turn = turn;
+        this.arm();
         this.partial?.(text);
+        if (intent.kind === "resume") text = intent.prompt;
         const workflow = this.workflow?.(text);
         if (workflow) {
           const result = await workflow;

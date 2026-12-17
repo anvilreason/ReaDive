@@ -8,6 +8,7 @@ const { tool, validate, maxSteps, LocalCommands } = require("./commands");
 const { ready, transcribe } = require("./local-services");
 const { instructions } = require("./realtime");
 const { Speech, noTranscript } = require("./speech");
+const { classifySpeech, isSideTalkReply } = require("./intent-filter");
 const { takeProviderEnvironment } = require("./providers");
 const { connectorPath } = require("./connector");
 
@@ -194,8 +195,15 @@ class Subscription {
     };
     this.speech = new Speech(
       () => {
-        this.interrupt();
-        this.status("Listening…");
+        // When using local Whisper, do NOT blindly interrupt an active task on
+        // raw sound onset (cough, side-talk, or background voice). Wait until
+        // transcription classifies whether it is a stop/command vs side-talk.
+        if (!this.localVoice) {
+          this.interrupt();
+          this.status("Listening…");
+        } else if (!this.turnId) {
+          this.status("Listening…");
+        }
       },
       (url, pending) => {
         const g = this.generation;
@@ -284,7 +292,7 @@ class Subscription {
   }
   async ask(text, audio, pending) {
     if (this.closed) return;
-    const g = this.generation;
+    let g = this.generation;
     const turnController =
       audio && this.localVoice
         ? (pending?.controller ?? new AbortController())
@@ -293,9 +301,8 @@ class Subscription {
     if (!this.threadId) this.status("Connecting to ChatGPT…");
     await this.ready;
     if (this.closed || g !== this.generation) return;
-    this.arm();
     if (turnController) {
-      this.status("Transcribing locally…");
+      if (!this.turnId) this.status("Transcribing locally…");
       text = await this.speech.transcript(
         audio,
         turnController.signal,
@@ -303,8 +310,31 @@ class Subscription {
       );
       if (this.closed || g !== this.generation) return;
       this.voiceTurn = null;
-      if (!text) return noTranscript(this);
+      if (!text) {
+        if (this.turnId) return;
+        return noTranscript(this);
+      }
+      const intent = classifySpeech(text);
+      if (intent.kind === "empty" || intent.kind === "chatter") {
+        // Ignore room side-talk / fillers silently without disrupting the active task!
+        if (!this.turnId) this.status("已忽略旁白 · 随时继续");
+        return;
+      }
+      if (intent.kind === "stop") {
+        this.interrupt();
+        this.done("已暂停当前任务，随时说「继续」恢复。");
+        return;
+      }
+      // Valid command or resume: now cleanly yield any previous active turn.
+      if (this.turnId) {
+        this.interrupt();
+        g = this.generation;
+      }
+      this.arm();
       this.partial?.(text);
+      if (intent.kind === "resume") {
+        text = intent.prompt;
+      }
       const workflow = this.workflow?.(text);
       if (workflow) {
         const result = await workflow;

@@ -12,6 +12,22 @@ const { cost, named } = require("../app/controls/cost");
 const { hasNonAscii, pasteTextSafely } = require("../app/cn-type");
 const { selectProvider, parse } = require("../app/headless/cli");
 const { createMcpServer } = require("../app/mcp/server");
+const { classifySpeech, isSideTalkReply } = require("../app/intent-filter");
+
+test("ReaDive speech intent filter distinguishes chatter, stop, resume, and desktop commands", () => {
+  assert.equal(classifySpeech("嗯嗯").kind, "chatter");
+  assert.equal(classifySpeech("好的我知道了").kind, "chatter");
+  assert.equal(classifySpeech("放门口吧谢谢").kind, "chatter");
+  assert.equal(classifySpeech("你先忙等会儿聊").kind, "chatter");
+  assert.equal(classifySpeech("停一下").kind, "stop");
+  assert.equal(classifySpeech("别动").kind, "stop");
+  assert.equal(classifySpeech("继续刚才的任务").kind, "resume");
+  assert.ok(classifySpeech("继续吧").prompt.includes("继续"));
+  assert.equal(classifySpeech("帮我打开微信").kind, "command");
+  assert.equal(classifySpeech("向下滚动").kind, "command");
+  assert.equal(isSideTalkReply("[SIDE_TALK]"), true);
+  assert.equal(isSideTalkReply("已打开微信"), false);
+});
 
 test("ReaDive China-direct vision presets resolve aliases and env keys", () => {
   const presets = listPresets();

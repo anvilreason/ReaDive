@@ -18,7 +18,7 @@ function wave(data, rate = 24000) {
 function isLoud(data) {
   let power = 0;
   for (let i = 0; i < data.length; i += 2) power += data.readInt16LE(i) ** 2;
-  return power > (data.length / 2) * 300 ** 2;
+  return power > (data.length / 2) * 340 ** 2;
 }
 function noTranscript(client) {
   // Clear any provisional words so they don't look like an accepted command.
@@ -37,7 +37,7 @@ class Speech {
     this.reset();
   }
   useLocalTranscription(recognize, onPartial) {
-    this.pauseBlocks = 26;
+    this.pauseBlocks = 35;
     this.recognize = recognize;
     this.onPartial = onPartial;
   }
@@ -95,7 +95,7 @@ class Speech {
     if (!this.active) {
       if (this.parts.length > 14) this.parts.shift();
       this.loud = loud ? this.loud + 1 : 0;
-      if (this.loud >= 4) {
+      if (this.loud >= 5) {
         const prefix = this.parts;
         this.start();
         this.parts = prefix;
@@ -137,9 +137,9 @@ class Speech {
         }
       }
       if (this.quiet >= this.pauseBlocks || this.parts.length >= 1500) {
-        // Ignore ultra-short non-speech clicks/thumps (< 320ms of audio before pause)
+        // Ignore ultra-short non-speech clicks/thumps (< 200ms of speech before pause)
         const speechBlocks = this.parts.length - this.quiet;
-        if (this.recognize && speechBlocks < 8) {
+        if (this.recognize && speechBlocks < 10) {
           this.reset();
           return;
         }
