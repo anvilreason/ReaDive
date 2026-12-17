@@ -143,16 +143,19 @@ test("Codex Subscription keeps activeTurn stable against background noise during
     },
     FakeServer,
   );
-  await sub.ready;
-  await sub.ask("帮我看一下屏幕");
-  assert.equal(sub.activeTurn, true);
-  const before = statuses.length;
-  // Simulate ambient room noise while Codex is Thinking: must NOT flash Listening…
-  sub.speech.onStart();
-  assert.equal(statuses.length, before);
-  assert.equal(doneCount, 0);
-  assert.equal(missedCount, 0);
-  sub.close();
+  try {
+    await sub.ready;
+    await sub.ask("帮我看一下屏幕");
+    assert.equal(sub.activeTurn, true);
+    const before = statuses.length;
+    // Simulate ambient room noise while Codex is Thinking: must NOT flash Listening…
+    sub.speech.start();
+    assert.equal(statuses.length, before);
+    assert.equal(doneCount, 0);
+    assert.equal(missedCount, 0);
+  } finally {
+    sub.close();
+  }
 });
 
 test("speech front-end detects normal/soft voice and normalizes quiet PCM16 clips", () => {

@@ -379,6 +379,7 @@ class Subscription {
       this.thinking = false;
       this.done("ChatGPT 响应超时，请再试一次。");
     }, 45000);
+    this.turnTimer.unref?.();
   }
   async ask(text, audio, pending) {
     if (this.closed) return;
