@@ -60,7 +60,8 @@ class Speech {
     this.reset();
   }
   useLocalTranscription(recognize, onPartial) {
-    this.pauseBlocks = 35;
+    // 14 blocks = 280ms trailing silence -> ultra-fast command execution right after speaking!
+    this.pauseBlocks = 14;
     this.recognize = recognize;
     this.onPartial = onPartial;
   }
@@ -109,31 +110,40 @@ class Speech {
     this.loud = 0;
     this.quiet = 0;
     this.active = false;
-    this.noiseFloor ??= 55;
+    this.speechPeak = 0;
+    this.noiseFloor ??= 65;
   }
   push(bytes) {
     const data = Buffer.from(bytes);
     if (data.length !== this.rate / 25) return;
     const rms = blockRms(data);
-    // Adaptive noise floor: catches quiet/normal conversational speech while
-    // resisting steady fan/AC background hum.
-    const threshold = Math.min(480, Math.max(145, this.noiseFloor * 2.4));
-    const loud = rms > threshold;
+    // Adaptive onset vs end-of-speech hysteresis:
+    // - Onset catches normal/soft speech cleanly above ambient noise floor.
+    // - Once speaking, dropping below 22% of speechPeak (or floor*2.1) triggers
+    //   end-of-speech IMMEDIATELY even if ambient room noise is present!
+    const onsetThreshold = Math.min(480, Math.max(150, this.noiseFloor * 2.3));
+    const holdThreshold = Math.min(
+      520,
+      Math.max(175, this.noiseFloor * 2.1, this.speechPeak * 0.22),
+    );
+    const loud = this.active ? rms > holdThreshold : rms > onsetThreshold;
     if (!this.active && !loud) {
-      this.noiseFloor = this.noiseFloor * 0.96 + rms * 0.04;
+      this.noiseFloor = this.noiseFloor * 0.94 + rms * 0.06;
     }
     this.parts.push(data);
     if (!this.active) {
-      if (this.parts.length > 18) this.parts.shift();
+      if (this.parts.length > 16) this.parts.shift();
       this.loud = loud ? this.loud + 1 : 0;
       if (this.loud >= 3) {
         const prefix = this.parts;
         this.start();
         this.parts = prefix;
         this.active = true;
+        this.speechPeak = rms;
         this.partialBlocks = 0;
       }
     } else {
+      if (rms > this.speechPeak) this.speechPeak = rms;
       if (loud && this.pending) this.discardTranscript();
       if (!loud) this.discardPartial();
       if (loud && !this.partialRequest) {
@@ -144,18 +154,15 @@ class Speech {
         }
       }
       this.quiet = loud ? 0 : this.quiet + 1;
-      // Start early Whisper transcription during trailing silence without hiding the bar.
-      if (this.quiet === this.pauseBlocks - 7) {
+      // Start speculative Whisper transcription at 140ms of trailing silence so
+      // the transcript is ALREADY ready the moment the 280ms boundary completes!
+      const earlyAt = Math.max(4, this.pauseBlocks - 7);
+      if (this.quiet === earlyAt) {
         this.prepare?.();
-        // Only Whisper can start early. Keep every action, screenshot and
-        // remote request behind the normal end-of-speech boundary.
-        // Limit repeat work on the local server during longer dictation.
         if (this.recognize && this.parts.length <= 150 && this.attempts < 2) {
           this.attempts++;
           const controller = new AbortController();
           const clip = wave(Buffer.concat(this.parts), this.rate);
-          // A timed-out clip already used the full Whisper budget. Report it
-          // only if this pause ends the sentence. Other failures can retry.
           const pending = { controller };
           pending.result = this.recognize(clip, controller.signal).catch(
             (error) => {
@@ -167,13 +174,12 @@ class Speech {
         }
       }
       if (this.quiet >= this.pauseBlocks || this.parts.length >= 1500) {
-        // Ignore ultra-short non-speech clicks/thumps (< 140ms of speech before pause)
+        // Ignore ultra-short non-speech clicks/thumps (< 120ms of speech before pause)
         const speechBlocks = this.parts.length - this.quiet;
-        if (this.recognize && speechBlocks < 7) {
+        if (this.recognize && speechBlocks < 6) {
           this.reset();
           return;
         }
-        // The submitted turn now owns cancellation of the local request.
         const pending = this.pending;
         this.pending = null;
         const audio = wave(Buffer.concat(this.parts), this.rate);

@@ -452,23 +452,17 @@ async function startVoice(automatic) {
     sky.send("audio", data);
   };
   const source = context.createMediaStreamSource(stream);
-  // Voice front-end conditioning: high-pass filter cuts AC/fan/desk rumble (< 95Hz),
-  // gentle dynamics compressor + gain lifts soft conversational speech cleanly for Whisper.
+  // Clean voice front-end: 100Hz high-pass removes AC/fan/desk rumble while gentle
+  // 1.35x gain keeps soft speech clear without lifting room noise over the VAD floor.
+  // Final clip loudness is normalized in speech.js right before Whisper transcription.
   const highpass = context.createBiquadFilter();
   highpass.type = "highpass";
-  highpass.frequency.value = 95;
+  highpass.frequency.value = 100;
   highpass.Q.value = 0.7;
-  const compressor = context.createDynamicsCompressor();
-  compressor.threshold.value = -34;
-  compressor.knee.value = 18;
-  compressor.ratio.value = 4;
-  compressor.attack.value = 0.005;
-  compressor.release.value = 0.12;
   const boost = context.createGain();
-  boost.gain.value = 2.2;
+  boost.gain.value = 1.35;
   source
     .connect(highpass)
-    .connect(compressor)
     .connect(boost)
     .connect(processor)
     .connect(context.destination);

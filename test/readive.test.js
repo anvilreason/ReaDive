@@ -121,6 +121,28 @@ test("speech front-end detects normal/soft voice and normalizes quiet PCM16 clip
 
   // edgeDock preference option is accepted
   assert.equal(setOption({}, "edgeDock", true).edgeDock, true);
+
+  // Fast end-of-speech VAD submits within 14 quiet blocks (280ms) even with mild room noise
+  const { Speech } = require("../app/speech");
+  let submitted = 0;
+  const speech = new Speech(
+    () => {},
+    () => submitted++,
+    null,
+    16000,
+  );
+  speech.useLocalTranscription(async () => "打开微信");
+  const makeTone = (amp) => {
+    const buf = Buffer.alloc(640);
+    for (let i = 0; i < buf.length; i += 2) {
+      buf.writeInt16LE(Math.round(Math.sin(i / 4) * amp), i);
+    }
+    return buf;
+  };
+  // 15 blocks (300ms) of speech at amplitude 1800, followed by 15 blocks (300ms) of mild room hum at 240
+  for (let i = 0; i < 15; i++) speech.push(makeTone(1800));
+  for (let i = 0; i < 15; i++) speech.push(makeTone(240));
+  assert.equal(submitted, 1);
 });
 
 test("strict provider API key validation blocks cross-vendor key mixing", () => {

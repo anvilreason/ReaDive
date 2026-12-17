@@ -1025,6 +1025,7 @@ async function release() {
     return;
   }
   if (mac) {
+    if (!bar.isFocused()) return;
     // On macOS, bar.blur() alone often leaves bar.isFocused() true when ReaDive
     // is the active app, falsely tripping the "You took control" guard.
     bar.hide();
@@ -1108,7 +1109,10 @@ function finish(message, kind = "done") {
   busy = false;
   end(kind, message);
   ui("busy", false);
-  if (!voice) {
+  if (voice) {
+    // Keep mouse-takeover monitor armed continuously while microphone stays listening!
+    arm(120);
+  } else {
     if (!numbers.active) globalShortcut.unregister("Escape");
     ui("release");
     clearTimeout(idleTimer);
@@ -1118,44 +1122,54 @@ function finish(message, kind = "done") {
     }, 300000);
   }
 }
-// Only monitor physical input while a model is deciding what to do.
+// Monitor deliberate mouse/trackpad movement throughout recording, thinking, and execution.
 const cursor = () =>
   compositor ? driver.cursor() : screen.getCursorScreenPoint();
 let monitor;
+let armDelayTimer;
 function disarm() {
+  clearTimeout(armDelayTimer);
+  armDelayTimer = null;
   clearInterval(monitor);
   monitor = null;
 }
-function arm() {
+function arm(graceMs = 0) {
   disarm();
-  const moved = watchDeliberatePointerMove(config.pointerMode);
-  let reading = false;
-  const id = (monitor = setInterval(
-    async () => {
-      if (reading) return;
-      reading = true;
-      let current;
-      try {
-        current = await cursor();
-      } catch (e) {
-        if (id === monitor) stop(e.message);
-        return;
-      } finally {
-        reading = false;
-      }
-      if (id !== monitor) return;
-      if (bar.isDestroyed()) return disarm();
-      // Only deliberate mouse/trackpad movement beyond the threshold triggers takeover.
-      // Ignore stray keypresses, focus shifts, or non-command background activity.
-      if (moved(current)) {
-        epoch++;
-        guard.controller.abort();
-        live?.interrupt();
-        finish(tr("Paused. You took over."), "paused");
-      }
-    },
-    driver.hypr ? 140 : 10,
-  ));
+  const startWatch = () => {
+    const moved = watchDeliberatePointerMove(config.pointerMode);
+    let reading = false;
+    const id = (monitor = setInterval(
+      async () => {
+        if (reading) return;
+        reading = true;
+        let current;
+        try {
+          current = await cursor();
+        } catch (e) {
+          if (id === monitor) stop(e.message);
+          return;
+        } finally {
+          reading = false;
+        }
+        if (id !== monitor) return;
+        if (bar.isDestroyed()) return disarm();
+        // Deliberate mouse/trackpad slide (> ~0.3cm) immediately stops recording AND running task.
+        if (moved(current)) {
+          stop();
+          end("paused", tr("Paused. You took over."));
+        }
+      },
+      driver.hypr ? 140 : 10,
+    ));
+  };
+  if (graceMs > 0) {
+    armDelayTimer = setTimeout(() => {
+      armDelayTimer = null;
+      if (voice || busy) startWatch();
+    }, graceMs);
+  } else {
+    startWatch();
+  }
 }
 let requestId = 0;
 const requests = new Map();
@@ -1328,10 +1342,8 @@ async function execute(steps, localOnly, resolveStep) {
       if (token !== epoch || tookOver) return;
       if (movedDeliberately(last, cur, config.pointerMode)) {
         tookOver = true;
-        epoch++;
-        guard.controller.abort();
-        live?.interrupt();
-        finish(tr("Paused. You took over."), "paused");
+        stop();
+        end("paused", tr("Paused. You took over."));
       }
     } catch {
       // Ignore transient cursor read failures during shutdown.
@@ -1967,6 +1979,9 @@ async function startListening(requested, automatic) {
   ui("busy", false);
   presence?.setToolTip(listeningTip());
   watchEscape();
+  // Immediately arm the 10ms mouse-takeover monitor during voice recording!
+  // Small 220ms settle grace only when started by clicking the mic button with the mouse.
+  arm(driver.mouseDown?.() ? 220 : 80);
   return { capture: !compositor, rate: client.rate || 24000 };
 }
 // Prepare the local CLI during typing. No microphone, frames or prompt are sent.
@@ -2401,36 +2416,20 @@ else
     }
     const toggle = () => {
       if (!bar.isVisible() && setup?.pressed()) return;
-      // Pressing the global shortcut while a task is actively running immediately
-      // terminates execution with millisecond latency.
-      if (busy) {
+      // Global shortcut toggles Voice Recording / Running ON <-> OFF (never hides the bar!).
+      if (busy || voice) {
         live?.interrupt();
         guard.controller?.abort();
         stop();
-        end("note", "已通过快捷键停止");
+        end("note", "已停止录音");
         return;
       }
-      // Inside the ReaDive App Console: only toggle the top floating bubble bar
-      // cleanly without disturbing, flashing, or hiding the App Console window.
-      if (setup?.active) {
-        if (bar.isVisible()) {
-          stop();
-          bar.hide();
-        } else {
-          if (visibility) visibility.parked = false;
-          bar.showInactive();
-          if (mac) bar.moveTop();
-        }
-        return;
+      if (!bar.isVisible()) {
+        if (visibility) visibility.parked = false;
+        bar.showInactive();
+        if (mac) bar.moveTop();
       }
-      if (bar.isVisible() && (bar.isFocused() || voice)) {
-        stop();
-        bar.hide();
-      } else {
-        // Summoning the bar and starting voice recognition are two separate actions:
-        // show the floating bar cleanly without auto-starting the microphone.
-        open();
-      }
+      ui("listen");
     };
     hotkey = new Hotkey(globalShortcut, toggle);
     // GNOME and the Wayland-only mode set their shortcut in the desktop.
