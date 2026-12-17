@@ -409,114 +409,186 @@ const screens = {
     };
     const agentItems = [
       {
-        title: "Codex",
-        badge: "登录",
-        tagKind: "",
+        title: "Codex（ChatGPT）",
+        badge: "MCP/登录",
+        tagKind: "mcp",
         abbr: "CX",
         color: "linear-gradient(135deg,#2563eb,#4f46e5)",
-        desc: "登录 ChatGPT 账号",
+        desc: "复制/写入 MCP 或登录账号",
         featured: true,
-        action: () => go("chatgpt"),
+        action: () => openMcp("codex"),
       },
       {
-        title: "Claude Code",
-        badge: "Agent",
+        title: "Claude（Claude Code）",
+        badge: "MCP",
         tagKind: "mcp",
         abbr: "CC",
         color: "linear-gradient(135deg,#d97757,#b45309)",
-        desc: "接入 Claude Code 账号",
+        desc: "复制或一键写入 MCP",
         action: () => openMcp("claude-code"),
       },
       {
-        title: "WorkBuddy",
-        badge: "Agent",
-        tagKind: "mcp",
-        abbr: "WB",
-        color: "linear-gradient(135deg,#0ea5e9,#0d9488)",
-        desc: "接入腾讯 WorkBuddy",
-        action: () => openMcp("workbuddy"),
-      },
-      {
-        title: "AntiGravity",
-        badge: "Agent",
+        title: "AntiGravity（Gemini）",
+        badge: "MCP",
         tagKind: "mcp",
         abbr: "AG",
         color: "linear-gradient(135deg,#7c3aed,#2563eb)",
-        desc: "接入 AntiGravity",
+        desc: "复制或一键写入 MCP",
         action: () => openMcp("antigravity"),
+      },
+      {
+        title: "WorkBuddy",
+        badge: "MCP",
+        tagKind: "mcp",
+        abbr: "WB",
+        color: "linear-gradient(135deg,#0ea5e9,#0d9488)",
+        desc: "复制或一键写入 MCP",
+        action: () => openMcp("workbuddy"),
+      },
+      {
+        title: "Kimi",
+        badge: "复制 MCP",
+        tagKind: "mcp",
+        abbr: "KM",
+        color: "linear-gradient(135deg,#0f172a,#334155)",
+        desc: "一键复制标准 MCP 配置",
+        action: () => openMcp("kimi"),
+      },
+      {
+        title: "DeepSeek",
+        badge: "复制 MCP",
+        tagKind: "mcp",
+        abbr: "DS",
+        color: "linear-gradient(135deg,#1d4ed8,#3b82f6)",
+        desc: "一键复制标准 MCP 配置",
+        action: () => openMcp("deepseek"),
+      },
+      {
+        title: "通义千问",
+        badge: "复制 MCP",
+        tagKind: "mcp",
+        abbr: "QW",
+        color: "linear-gradient(135deg,#4f46e5,#7c3aed)",
+        desc: "一键复制标准 MCP 配置",
+        action: () => openMcp("qwen"),
+      },
+      {
+        title: "智谱清言",
+        badge: "复制 MCP",
+        tagKind: "mcp",
+        abbr: "ZP",
+        color: "linear-gradient(135deg,#1e40af,#0284c7)",
+        desc: "一键复制标准 MCP 配置",
+        action: () => openMcp("zhipu"),
+      },
+      {
+        title: "豆包",
+        badge: "复制 MCP",
+        tagKind: "mcp",
+        abbr: "DB",
+        color: "linear-gradient(135deg,#0891b2,#2563eb)",
+        desc: "一键复制标准 MCP 配置",
+        action: () => openMcp("doubao"),
+      },
+      {
+        title: "小米 MiLM",
+        badge: "复制 MCP",
+        tagKind: "mcp",
+        abbr: "MI",
+        color: "linear-gradient(135deg,#ea580c,#f97316)",
+        desc: "一键复制标准 MCP 配置",
+        action: () => openMcp("xiaomi"),
       },
     ];
     const providerItems = [
       {
-        title: "Claude",
+        title: "Codex（ChatGPT）",
+        badge: "API",
+        tagKind: "",
+        abbr: "CX",
+        color: "linear-gradient(135deg,#2563eb,#4f46e5)",
+        desc: "OpenAI API Key（sk-...）",
+        action: () => openKey("OpenAI"),
+      },
+      {
+        title: "Claude（Claude Code）",
         badge: "API",
         tagKind: "",
         abbr: "CL",
         color: "linear-gradient(135deg,#d97757,#9a3412)",
-        desc: "Claude 视觉模型",
+        desc: "Claude 专属 API Key",
         action: () => openPreset("claude"),
       },
       {
-        title: "Gemini",
-        badge: "Live",
+        title: "AntiGravity（Gemini）",
+        badge: "API",
         tagKind: "",
         abbr: "GM",
         color: "linear-gradient(135deg,#0284c7,#2563eb)",
-        desc: "Gemini 4 Live 实时",
+        desc: "Google Gemini Key（AIza...）",
         action: () => openKey("Google"),
       },
       {
+        title: "WorkBuddy",
+        badge: "API",
+        tagKind: "cn",
+        abbr: "WB",
+        color: "linear-gradient(135deg,#0ea5e9,#0d9488)",
+        desc: "WorkBuddy / 混元 API Key",
+        action: () => openPreset("workbuddy"),
+      },
+      {
         title: "Kimi",
-        badge: "直连",
+        badge: "API",
         tagKind: "cn",
         abbr: "KM",
         color: "linear-gradient(135deg,#0f172a,#334155)",
-        desc: "月之暗面 kimi-k2.5",
+        desc: "月之暗面 API Key",
         action: () => openPreset("kimi"),
       },
       {
         title: "DeepSeek",
-        badge: "直连",
+        badge: "API",
         tagKind: "cn",
         abbr: "DS",
         color: "linear-gradient(135deg,#1d4ed8,#3b82f6)",
-        desc: "DeepSeek 多模态",
+        desc: "DeepSeek 官方 API Key",
         action: () => openPreset("deepseek"),
       },
       {
         title: "通义千问",
-        badge: "直连",
+        badge: "API",
         tagKind: "cn",
         abbr: "QW",
         color: "linear-gradient(135deg,#4f46e5,#7c3aed)",
-        desc: "阿里云百炼 Qwen-VL",
+        desc: "阿里云百炼 API Key",
         action: () => openPreset("qwen"),
       },
       {
-        title: "智谱",
-        badge: "直连",
+        title: "智谱清言",
+        badge: "API",
         tagKind: "cn",
         abbr: "ZP",
         color: "linear-gradient(135deg,#1e40af,#0284c7)",
-        desc: "GLM-4.6V 视觉模型",
+        desc: "智谱 API Key（ID.Secret）",
         action: () => openPreset("zhipu"),
       },
       {
         title: "豆包",
-        badge: "直连",
+        badge: "API",
         tagKind: "cn",
         abbr: "DB",
         color: "linear-gradient(135deg,#0891b2,#2563eb)",
-        desc: "火山方舟豆包视觉",
+        desc: "火山方舟 API Key（UUID）",
         action: () => openPreset("doubao"),
       },
       {
-        title: "小米小爱",
-        badge: "直连",
+        title: "小米 MiLM",
+        badge: "API",
         tagKind: "cn",
         abbr: "MI",
         color: "linear-gradient(135deg,#ea580c,#f97316)",
-        desc: "小米 MiMo 开放平台",
+        desc: "小米开放平台 API Key",
         action: () => openPreset("xiaomi"),
       },
     ];
@@ -540,15 +612,15 @@ const screens = {
     show(
       copy(
         "选择你的 AI",
-        "支持登录 Agent 产品账号，或填入各大模型供应商 API Key（均消耗你自己的额度，随时可切换）。",
+        "上方「连接 Agent 产品」提供 MCP 接入与一键复制；下方「连接外部模型供应商的 API Keys」为纯 API 密钥直连（含专属格式防混用校验）。",
         true,
       ),
       h(
         ".ai-grid-wrap.in.d2",
         null,
-        h("div.ai-sec-title", null, "连接 Agent 产品（登录账号）"),
+        h("div.ai-sec-title", null, "连接 Agent 产品（支持复制 MCP）"),
         h(".ai-grid", null, ...agentItems.map(tile)),
-        h("div.ai-sec-title", null, "连接外部模型供应商（API Key）"),
+        h("div.ai-sec-title", null, "连接外部模型供应商的 API Keys"),
         h(".ai-grid", null, ...providerItems.map(tile)),
       ),
       foot(
@@ -566,35 +638,65 @@ const screens = {
   async mcp() {
     const mine = token;
     const meta = {
-      antigravity: {
-        label: "AntiGravity",
-        action: "install-antigravity",
-        title: "接入 AntiGravity（MCP）",
-        sub: "可直接一键写入，或复制下方 MCP 配置粘贴进 AntiGravity，连上后消耗你的 AntiGravity 额度。",
-      },
       codex: {
-        label: "Codex",
+        label: "Codex（ChatGPT）",
         action: "install-codex",
-        title: "接入 Codex（MCP / 账号直连）",
-        sub: "可直接一键写入或复制 TOML 粘贴进 ~/.codex/config.toml，也可点左下角直接登录 ChatGPT 账号。",
+        title: "接入 Codex（ChatGPT）MCP",
+        sub: "支持一键真实写入 ~/.codex/config.toml 或一键复制 TOML，也可点左下角直接登录 ChatGPT 账号。",
       },
       "claude-code": {
-        label: "Claude Code",
+        label: "Claude（Claude Code）",
         action: "install-claude-code",
-        title: "接入 Claude Code（MCP）",
-        sub: "可直接一键写入，或复制下方 JSON / 终端命令接入 Claude Code，消耗你的 Claude 套餐额度。",
+        title: "接入 Claude（Claude Code）MCP",
+        sub: "支持一键真实写入 ~/.claude.json 或一键复制 JSON / 终端命令，消耗你的 Claude 套餐额度。",
+      },
+      antigravity: {
+        label: "AntiGravity（Gemini）",
+        action: "install-antigravity",
+        title: "接入 AntiGravity（Gemini）MCP",
+        sub: "支持一键真实写入 ~/.gemini/config/mcp_config.json 或一键复制 JSON，消耗你的 AntiGravity 额度。",
       },
       workbuddy: {
         label: "WorkBuddy",
         action: "install-workbuddy",
-        title: "接入腾讯 WorkBuddy（MCP）",
-        sub: "可直接一键写入，或复制下方 JSON 粘贴进 WorkBuddy，连上后消耗你的 WorkBuddy 额度。",
+        title: "接入 WorkBuddy MCP",
+        sub: "支持一键真实写入 ~/.workbuddy/mcp.json 或一键复制 JSON，消耗你的 WorkBuddy 额度。",
       },
-      generic: {
-        label: "通用 MCP",
+      kimi: {
+        label: "Kimi",
         action: null,
-        title: "复制通用 MCP 配置（Kimi / DeepSeek / 通义千问等客户端）",
-        sub: "把下方标准 MCP JSON 粘贴到任意支持 MCP 的 Agent 或国内模型客户端，连上后直接消耗你自己的额度。",
+        title: "接入 Kimi（MCP 配置）",
+        sub: "一键复制下方标准 MCP JSON，粘贴到你的 Kimi / Agent 客户端 MCP 设置中即可连通，消耗你的 Kimi 额度。",
+      },
+      deepseek: {
+        label: "DeepSeek",
+        action: null,
+        title: "接入 DeepSeek（MCP 配置）",
+        sub: "一键复制下方标准 MCP JSON，粘贴到你的 DeepSeek / Agent 客户端 MCP 设置中即可连通。",
+      },
+      qwen: {
+        label: "通义千问",
+        action: null,
+        title: "接入通义千问（MCP 配置）",
+        sub: "一键复制下方标准 MCP JSON，粘贴到你的通义千问 / Agent 客户端 MCP 设置中即可连通。",
+      },
+      zhipu: {
+        label: "智谱清言",
+        action: null,
+        title: "接入智谱清言（MCP 配置）",
+        sub: "一键复制下方标准 MCP JSON，粘贴到你的智谱清言 / Agent 客户端 MCP 设置中即可连通。",
+      },
+      doubao: {
+        label: "豆包",
+        action: null,
+        title: "接入豆包（MCP 配置）",
+        sub: "一键复制下方标准 MCP JSON，粘贴到你的豆包 / Agent 客户端 MCP 设置中即可连通。",
+      },
+      xiaomi: {
+        label: "小米 MiLM",
+        action: null,
+        title: "接入小米 MiLM（MCP 配置）",
+        sub: "一键复制下方标准 MCP JSON，粘贴到你的小米 MiLM / Agent 客户端 MCP 设置中即可连通。",
       },
     };
     const currentKey = Object.hasOwn(meta, selectedMcpClient)
@@ -695,10 +797,10 @@ const screens = {
         } catch {}
       };
       if (!infoMeta.action) {
-        statusLine.state("ok", "可随时复制");
+        statusLine.state("ok", "一键复制即可接入");
         statusLine.setText(
-          "标准 MCP 配置已生成",
-          "复制下方 JSON 粘进任意支持 Kimi / DeepSeek / 通义千问 / 豆包 / 智谱 / 小爱的 MCP 客户端即可直连。",
+          `${infoMeta.label} 标准 MCP 配置已生成`,
+          `该客户端无统一本机配置文件路径，请点击「一键复制 MCP 配置」粘贴到 ${infoMeta.label} 客户端的 MCP 设置中。`,
         );
         mainBtn.textContent = "完成";
         mainBtn.onclick = after;
@@ -1018,6 +1120,9 @@ const screens = {
         ),
       );
     }
+    const lockedVendor = selectedKeyHint;
+    const isGeminiHint = lockedVendor === "Google";
+    const isOpenAIHint = lockedVendor === "OpenAI";
     function read() {
       const value = field.value.trim();
       // Keys stay hidden once something is there.
@@ -1027,6 +1132,34 @@ const screens = {
       next.disabled = true;
       next.textContent = tr("Continue");
       privacy();
+
+      if (lockedVendor) {
+        if (!value) {
+          below.replaceChildren(
+            h(
+              ".from",
+              null,
+              isGeminiHint
+                ? "仅接受 Google Gemini 专属密钥（AIza... 或 AQ....），其他厂商密钥会被自动拦截。"
+                : "仅接受 OpenAI 专属密钥（sk-... 或 sk-proj-...），不能混用 Gemini / Claude / 智谱 / 豆包等密钥。",
+            ),
+          );
+          return;
+        }
+        const verdict =
+          typeof ReaDivePresets !== "undefined"
+            ? ReaDivePresets.validateProviderKey(lockedVendor, value)
+            : { ok: true };
+        if (!verdict.ok) {
+          tag.replaceChildren(h("i.st.no"), "密钥不匹配");
+          below.replaceChildren(
+            h("p.tip.warn", { role: "alert" }, verdict.message),
+          );
+          return;
+        }
+        return pick(services.find((s) => s.name === lockedVendor));
+      }
+
       const known = recognize(value);
       if (known.service)
         return pick(services.find((s) => s.name === known.service));
@@ -1076,19 +1209,17 @@ const screens = {
     field.onkeydown = (event) => {
       if (event.key === "Enter" && !next.disabled) next.click();
     };
-    const isGeminiHint = selectedKeyHint === "Google";
-    const isOpenAIHint = selectedKeyHint === "OpenAI";
     show(
       copy(
         isGeminiHint
-          ? "连接 Google Gemini"
+          ? "连接 AntiGravity（Gemini）API Key"
           : isOpenAIHint
-            ? "连接 OpenAI API"
+            ? "连接 Codex（ChatGPT / OpenAI）API Key"
             : tr("Paste your API key"),
         isGeminiHint
-          ? "登录 Google AI Studio 获取 Gemini API Key（AIza...），消耗你自己的额度，支持 Gemini 4 Live 实时语音视觉。"
+          ? "粘贴 Google AI Studio 的 Gemini API Key（AIza...），禁止混用其他供应商密钥，调用消耗你自己的额度。"
           : isOpenAIHint
-            ? "登录 OpenAI 控制台获取 API Key（sk-...），独立按你自己的 Token 额度计费。"
+            ? "粘贴 OpenAI 官方 API Key（sk-...），禁止混用其他供应商密钥，调用消耗你自己的额度。"
             : tr(
                 "ReaDive works out who it’s from and suggests a model. You’ll find more in Settings.",
               ),
@@ -1133,12 +1264,12 @@ const screens = {
     function read() {
       chosen = null;
       const value = address.value.trim();
+      const keyValue = key.value.trim();
       const local = /^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::|\/|$)/i;
       const open = /^http:/i.test(value) && !local.test(value);
       tag.replaceChildren();
       below.replaceChildren();
       key.hidden = false;
-      next.disabled = !/^https?:\/\/[^/\s]+/i.test(value);
       next.textContent = tr("Connect");
       next.onclick = connect;
       note.replaceChildren(
@@ -1154,6 +1285,30 @@ const screens = {
           open,
         ),
       );
+      const validUrl = /^https?:\/\/[^/\s]+/i.test(value);
+      if (
+        selectedPresetId &&
+        typeof ReaDivePresets !== "undefined"
+      ) {
+        if (!keyValue) {
+          next.disabled = true;
+          return;
+        }
+        const verdict = ReaDivePresets.validateProviderKey(
+          selectedPresetId,
+          keyValue,
+        );
+        if (!verdict.ok) {
+          tag.replaceChildren(h("i.st.no"), "密钥不匹配");
+          below.replaceChildren(
+            h("p.tip.warn", { role: "alert" }, verdict.message),
+          );
+          next.disabled = true;
+          return;
+        }
+        tag.replaceChildren(h("i.st.ok"), "格式校验通过");
+      }
+      next.disabled = !validUrl;
     }
     async function connect() {
       next.disabled = true;
@@ -1165,6 +1320,7 @@ const screens = {
           "inspectServer",
           tested,
           key.value,
+          selectedPresetId || undefined,
         );
         if (mine !== token || tested !== address.value.trim()) return;
         const usable = models.filter((m) => m.sees !== false);
@@ -1206,6 +1362,7 @@ const screens = {
               model: chosen,
               key: key.value,
               address: root,
+              presetId: selectedPresetId || undefined,
             });
             key.value = "";
             if (mine === token) after();
@@ -1242,6 +1399,7 @@ const screens = {
       next.onclick = connect;
     }
     address.oninput = read;
+    key.oninput = read;
     for (const field of [address, key])
       field.onkeydown = (event) => {
         if (event.key === "Enter" && !next.disabled) next.click();
@@ -1313,14 +1471,7 @@ const screens = {
         note,
         below,
       ),
-      foot(
-        link("或复制 MCP 接入 Agent →", () => {
-          selectedMcpClient = "generic";
-          go("mcp");
-        }),
-        portalBtn,
-        next,
-      ),
+      foot(portalBtn, next),
     );
     if (activePreset) {
       applyPreset(activePreset, false);

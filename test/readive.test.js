@@ -89,6 +89,51 @@ test("speech front-end detects normal/soft voice and normalizes quiet PCM16 clip
   assert.equal(setOption({}, "edgeDock", true).edgeDock, true);
 });
 
+test("strict provider API key validation blocks cross-vendor key mixing", () => {
+  const { validateProviderKey } = require("../app/cn-presets");
+  const geminiKey = "AIza" + "X".repeat(35);
+  const deepseekKey = "sk-" + "x".repeat(28);
+  const openaiProjKey = "sk-proj-" + "x".repeat(28);
+  const claudeKey = "sk-ant-" + "x".repeat(28);
+  const zhipuKey = "a".repeat(32) + "." + "B".repeat(16);
+  const doubaoKey = "123e4567-e89b-12d3-a456-426614174000";
+
+  // Gemini only accepts Gemini keys; rejects DeepSeek, OpenAI, Claude, Zhipu, Doubao
+  assert.equal(validateProviderKey("Google", geminiKey).ok, true);
+  assert.equal(validateProviderKey("Google", deepseekKey).ok, false);
+  assert.match(validateProviderKey("Google", deepseekKey).message, /密钥不匹配/);
+  assert.equal(validateProviderKey("Google", openaiProjKey).ok, false);
+  assert.equal(validateProviderKey("Google", claudeKey).ok, false);
+  assert.equal(validateProviderKey("Google", zhipuKey).ok, false);
+  assert.equal(validateProviderKey("Google", doubaoKey).ok, false);
+
+  // DeepSeek / Kimi / Qwen accept standard sk- keys, reject Gemini / Claude / OpenAI sk-proj- / Zhipu / Doubao
+  for (const id of ["deepseek", "kimi", "qwen"]) {
+    assert.equal(validateProviderKey(id, deepseekKey).ok, true);
+    assert.equal(validateProviderKey(id, geminiKey).ok, false);
+    assert.equal(validateProviderKey(id, claudeKey).ok, false);
+    assert.equal(validateProviderKey(id, openaiProjKey).ok, false);
+    assert.equal(validateProviderKey(id, zhipuKey).ok, false);
+    assert.equal(validateProviderKey(id, doubaoKey).ok, false);
+  }
+
+  // Claude only accepts sk-ant- or sk-or- keys
+  assert.equal(validateProviderKey("claude", claudeKey).ok, true);
+  assert.equal(validateProviderKey("claude", geminiKey).ok, false);
+  assert.equal(validateProviderKey("claude", deepseekKey).ok, false);
+
+  // Zhipu only accepts ID.Secret format
+  assert.equal(validateProviderKey("zhipu", zhipuKey).ok, true);
+  assert.equal(validateProviderKey("zhipu", deepseekKey).ok, false);
+  assert.equal(validateProviderKey("zhipu", geminiKey).ok, false);
+
+  // Doubao accepts UUID format, rejects sk- / AIza / Zhipu
+  assert.equal(validateProviderKey("doubao", doubaoKey).ok, true);
+  assert.equal(validateProviderKey("doubao", deepseekKey).ok, false);
+  assert.equal(validateProviderKey("doubao", geminiKey).ok, false);
+  assert.equal(validateProviderKey("doubao", zhipuKey).ok, false);
+});
+
 test("ReaDive China-direct vision presets resolve aliases and env keys", () => {
   const presets = listPresets();
   assert.ok(presets.length >= 7);

@@ -719,9 +719,17 @@ handle("shortcut", async (action, value) => {
 // Connect only after the service accepted the key. Until then, the AI that
 // worked before stays in place.
 handle("connect", async (choice) => {
-  const { connection, model, key = "", address } = choice || {};
+  const { connection, model, key = "", address, presetId } = choice || {};
   if (typeof key !== "string" || typeof model !== "string")
     throw Error("Choose a model first.");
+  if (key.trim() && ["google", "gemini", "openai", "api", "deepseek", "claude", "custom"].includes(connection)) {
+    const { validateProviderKey } = require("./cn-presets");
+    const targetProvider = presetId || (connection === "custom" ? "" : connection);
+    if (targetProvider) {
+      const verdict = validateProviderKey(targetProvider, key.trim());
+      if (!verdict.ok) throw Error(verdict.message);
+    }
+  }
   const same = connection === provider() && config.provider;
   const prefs = {
     ...config,
@@ -775,14 +783,18 @@ handle("forgetKey", () => {
   refreshSettings();
   return settings();
 });
-handle("inspectServer", (address, key) =>
-  inspectServer(
-    address,
-    typeof key === "string" && key ? key.trim() : readSavedServerKey(address),
-  ).catch((error) => {
+handle("inspectServer", (address, key, presetId) => {
+  const resolvedKey =
+    typeof key === "string" && key ? key.trim() : readSavedServerKey(address);
+  if (presetId && resolvedKey) {
+    const { validateProviderKey } = require("./cn-presets");
+    const verdict = validateProviderKey(presetId, resolvedKey);
+    if (!verdict.ok) return Promise.reject(Error(verdict.message));
+  }
+  return inspectServer(address, resolvedKey).catch((error) => {
     throw error.text ? Error(tr(error.text, error.values)) : error;
-  }),
-);
+  });
+});
 // A saved key belongs to one address and is never sent to another.
 function readSavedServerKey(address) {
   const next = { ...config, customBaseUrl: normalizeBaseUrl(address) };
@@ -1683,6 +1695,7 @@ const links = {
   siliconflow: "https://cloud.siliconflow.cn/account/ak",
   doubao: "https://console.volcengine.com/ark",
   xiaomi: "https://platform.xiaomimimo.com/",
+  workbuddy: "https://console.cloud.tencent.com/hunyuan/api-key",
   ollama: "https://ollama.com/download",
   voiceGuide: "https://github.com/anvilreason/ReaDive",
 };
@@ -1731,8 +1744,12 @@ handle("mcpSetup", (action) => {
     };
     fs.mkdirSync(path.dirname(targetPath), { recursive: true });
     fs.writeFileSync(targetPath, JSON.stringify(next, null, 2) + "\n", "utf8");
+    const verify = readJsonConfig(targetPath);
+    if (!verify.installed) {
+      throw Error("写入后校验失败：配置文件未包含 readive MCP 项。");
+    }
     refreshSettings();
-    return { ok: true, installed: true, path: targetPath, configs };
+    return { ok: true, installed: true, verified: true, path: targetPath, configs };
   };
   if (action === "install-workbuddy") {
     return installInto(wbPath, configs.workbuddy.json.mcpServers.readive);
@@ -1752,7 +1769,12 @@ handle("mcpSetup", (action) => {
     const next = (cleaned.trimEnd() ? cleaned.trimEnd() + "\n\n" : "") + configs.codex.toml + "\n";
     fs.mkdirSync(path.dirname(codexPath), { recursive: true });
     fs.writeFileSync(codexPath, next, "utf8");
-    return { ok: true, installed: true, path: codexPath, configs };
+    const verify = readCodexConfig();
+    if (!verify.installed) {
+      throw Error("写入后校验失败：~/.codex/config.toml 未检测到 [mcp_servers.readive]。");
+    }
+    refreshSettings();
+    return { ok: true, installed: true, verified: true, path: codexPath, configs };
   }
   const wb = readJsonConfig(wbPath);
   const ag = readJsonConfig(agPath);
