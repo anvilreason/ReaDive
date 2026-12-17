@@ -205,10 +205,23 @@ function defaultDriver(platform = process.platform) {
 function buildClientConfigs(binPath) {
   const resolved = path.resolve(binPath);
   const workbuddyPath = path.join(os.homedir(), ".workbuddy", "mcp.json");
-  const entry = {
-    command: process.execPath,
-    args: [resolved],
-  };
+  const antigravityPath = path.join(
+    os.homedir(),
+    ".gemini",
+    "config",
+    "mcp_config.json",
+  );
+  const isElectron = Boolean(process.versions && process.versions.electron);
+  const entry = isElectron
+    ? {
+        command: process.execPath,
+        args: [resolved],
+        env: { ELECTRON_RUN_AS_NODE: "1" },
+      }
+    : {
+        command: process.execPath,
+        args: [resolved],
+      };
   return {
     workbuddy: {
       configPath: workbuddyPath,
@@ -218,8 +231,18 @@ function buildClientConfigs(binPath) {
         },
       },
     },
+    antigravity: {
+      configPath: antigravityPath,
+      json: {
+        mcpServers: {
+          readive: entry,
+        },
+      },
+    },
     claudeCode: {
-      command: `claude mcp add readive -- "${process.execPath}" "${resolved}"`,
+      command: isElectron
+        ? `claude mcp add -e ELECTRON_RUN_AS_NODE=1 readive -- "${process.execPath}" "${resolved}"`
+        : `claude mcp add readive -- "${process.execPath}" "${resolved}"`,
     },
     antigravityOrCursor: {
       mcpServers: {

@@ -168,7 +168,7 @@ const shortcuts = new LocalCommands();
 const compositor = Boolean(driver.hypr || driver.gnome);
 if (compositor) app.commandLine.appendSwitch("ozone-platform", "x11");
 // Electron selects Wayland or X11 before running this file. Let the GNOME
-// relaunch pass the original environment to Opensky itself, once.
+// relaunch pass the original environment to ReaDive itself, once.
 const relaunch =
   driver.gnome &&
   !process.argv.includes("--stop") &&
@@ -459,7 +459,7 @@ function tellAboutUpdates() {
   if (waylandOnly || !config.onboarded || setup?.active) return;
   if (!updates.shouldTell(config.automaticUpdates)) return;
   ui("offer", {
-    title: tr("Opensky checks for updates"),
+    title: tr("ReaDive checks for updates"),
     text: tr(
       "Once a day, it asks GitHub if there’s a new version. GitHub sees your internet address, but nothing you say or do.",
     ),
@@ -561,7 +561,7 @@ function refreshSettings() {
   ui("prefs", data);
   setup?.send("prefs", data);
 }
-// Handlers answer only Opensky's own bar and setup window, never a frame
+// Handlers answer only ReaDive's own bar and setup window, never a frame
 // inside them.
 const ours = (event) =>
   setup?.owns(event) ||
@@ -587,11 +587,11 @@ handle("startAtLogin", (enabled) => {
 handle("openLink", (address) => {
   const url = URL.parse(address);
   if (url?.protocol !== "https:" || url.username || url.password)
-    throw Error("Opensky only opens secure web addresses.");
+    throw Error("ReaDive only opens secure web addresses.");
   return shell.openExternal(url.href);
 });
 handle("openSetup", (step) => setup.open(step));
-// Setup reports where it is. Once somebody reaches the practice, Opensky is
+// Setup reports where it is. Once somebody reaches the practice, ReaDive is
 // ready to use, so closing the window there doesn't start it over next time.
 const onboard = (next) => ({
   ...next,
@@ -648,7 +648,7 @@ handle("connector", async () => {
         {
           space: "There isn’t enough free space for the ChatGPT connector.",
           changed:
-            "The ChatGPT connector didn’t arrive intact, so Opensky threw it away. Try again.",
+            "The ChatGPT connector didn’t arrive intact, so ReaDive threw it away. Try again.",
         }[error.kind] ||
           "The ChatGPT connector couldn’t be downloaded. Check your internet connection.",
       );
@@ -699,7 +699,7 @@ handle("connect", async (choice) => {
     await checkKey(connection, model, secret).catch((error) => {
       throw error.text ? Error(tr(error.text, error.values)) : error;
     });
-  // Speech stays here whenever Opensky brings its own speech server.
+  // Speech stays here whenever ReaDive brings its own speech server.
   next.routerAudio =
     connection === "openrouter" &&
     !whisper &&
@@ -713,7 +713,7 @@ handle("connect", async (choice) => {
   // “Never ask” was a choice for the AI they had. Say that it ended.
   if (next.reviewMode !== before)
     end("notice", {
-      title: tr("Opensky asks again"),
+      title: tr("ReaDive asks again"),
       text: tr(
         "You switched AI, so it checks with you before anything that matters.",
       ),
@@ -808,7 +808,7 @@ handle("permissions", async (action) => {
     shell.openExternal("ms-settings:privacy-microphone");
   if (action === "help" && linux)
     shell.openExternal(
-      "https://github.com/saadkamal/opensky/blob/main/docs/linux.md",
+      "https://github.com/anvilreason/ReaDive/blob/main/docs/linux.md",
     );
   return permissionState();
 });
@@ -817,7 +817,7 @@ handle("testAccess", async () => {
   if (driver.gnome) await testSharing();
   const frame = await media("frame");
   const image = nativeImage.createFromDataURL(frame);
-  if (image.isEmpty()) throw Error("Opensky couldn’t see the screen.");
+  if (image.isEmpty()) throw Error("ReaDive couldn’t see the screen.");
   if (!busy && !voice) ui("release");
   const state = permissionState();
   if (config.voice !== false && !hearsDirectly() && !linux)
@@ -999,15 +999,15 @@ function stop(message = "") {
   closeLabelWorker();
   voice = busy = false;
   visibility?.restore();
-  presence?.setToolTip("Opensky");
+  presence?.setToolTip("ReaDive");
   globalShortcut.unregister("Escape");
   ui("reset");
   if (message) problem(message);
 }
 function listeningTip() {
   return liveModels[provider()] || provider() === "minicpm"
-    ? tr("Opensky · Sharing screen and microphone")
-    : tr("Opensky · Listening");
+    ? tr("ReaDive · Sharing screen and microphone")
+    : tr("ReaDive · Listening");
 }
 function finish(message, kind = "done") {
   if (guard.unverified || guard.unverifiedClick) {
@@ -1016,7 +1016,7 @@ function finish(message, kind = "done") {
   }
   guard.reset(numbers.active);
   visibility?.restore();
-  presence?.setToolTip(voice ? listeningTip() : "Opensky");
+  presence?.setToolTip(voice ? listeningTip() : "ReaDive");
   disarm();
   busy = false;
   end(kind, message);
@@ -1319,7 +1319,7 @@ async function execute(steps, localOnly, resolveStep) {
       if (token !== epoch) return;
       const file = path.join(
         app.getPath("videos"),
-        "Opensky-" + Date.now() + ".webm",
+        "ReaDive-" + Date.now() + ".webm",
       );
       await fs.promises.writeFile(file, Buffer.from(data));
       result = localOnly
@@ -1489,7 +1489,7 @@ function connect() {
   let settled;
   function prepare() {
     if (!reviewing() && visibility.park()) {
-      presence?.setToolTip(voice ? listeningTip() : tr("Opensky · Working"));
+      presence?.setToolTip(voice ? listeningTip() : tr("ReaDive · Working"));
       settled = delay(55);
     }
   }
@@ -1592,9 +1592,10 @@ handle("mcpSetup", (action) => {
   const binPath = path.join(__dirname, "../bin/readive-mcp.js");
   const configs = buildClientConfigs(binPath);
   const wbPath = configs.workbuddy.configPath;
-  const readWorkBuddy = () => {
+  const agPath = configs.antigravity.configPath;
+  const readJsonConfig = (targetPath) => {
     try {
-      const parsed = JSON.parse(fs.readFileSync(wbPath, "utf8"));
+      const parsed = JSON.parse(fs.readFileSync(targetPath, "utf8"));
       return {
         exists: true,
         installed: Boolean(parsed?.mcpServers?.readive),
@@ -1604,8 +1605,8 @@ handle("mcpSetup", (action) => {
       return { exists: false, installed: false, data: { mcpServers: {} } };
     }
   };
-  if (action === "install-workbuddy") {
-    const current = readWorkBuddy();
+  const installInto = (targetPath, serverEntry) => {
+    const current = readJsonConfig(targetPath);
     const next =
       current.data && typeof current.data === "object"
         ? { ...current.data }
@@ -1614,21 +1615,25 @@ handle("mcpSetup", (action) => {
       ...(next.mcpServers && typeof next.mcpServers === "object"
         ? next.mcpServers
         : {}),
-      readive: configs.workbuddy.json.mcpServers.readive,
+      readive: serverEntry,
     };
-    fs.mkdirSync(path.dirname(wbPath), { recursive: true });
-    fs.writeFileSync(wbPath, JSON.stringify(next, null, 2) + "\n", "utf8");
-    return {
-      ok: true,
-      installed: true,
-      path: wbPath,
-      configs,
-    };
+    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+    fs.writeFileSync(targetPath, JSON.stringify(next, null, 2) + "\n", "utf8");
+    return { ok: true, installed: true, path: targetPath, configs };
+  };
+  if (action === "install-workbuddy") {
+    return installInto(wbPath, configs.workbuddy.json.mcpServers.readive);
   }
-  const wb = readWorkBuddy();
+  if (action === "install-antigravity") {
+    return installInto(agPath, configs.antigravity.json.mcpServers.readive);
+  }
+  const wb = readJsonConfig(wbPath);
+  const ag = readJsonConfig(agPath);
   return {
     workbuddyInstalled: wb.installed,
     workbuddyPath: wbPath,
+    antigravityInstalled: ag.installed,
+    antigravityPath: agPath,
     configs,
   };
 });
@@ -1694,7 +1699,7 @@ async function startListening(requested, automatic) {
   }
   if (!hearsDirectly() && !whisperLanguage(config.language))
     throw Error(
-      "Opensky can’t turn this language into text on this computer yet. Type instead, or choose another language.",
+      "ReaDive can’t turn this language into text on this computer yet. Type instead, or choose another language.",
     );
   if (mac)
     await requestMicrophone(systemPreferences, null).catch((error) => {
@@ -1831,7 +1836,7 @@ async function waylandCommand(event, input) {
       else mark(step);
     } else {
       if (previous?.error) throw previous.error;
-      if (!previous) throw Error("Focus a window before opening Opensky.");
+      if (!previous) throw Error("Focus a window before opening ReaDive.");
       await wayland.send(step, previous, guard.signal, () => {
         if (!bar.isFocused() || !previous)
           throw Error("Paused · The target changed. Ask again.");

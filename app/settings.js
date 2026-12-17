@@ -149,10 +149,10 @@ const pages = {
       ),
       prefs.platform !== "linux" &&
         row(
-          tr("Show Opensky in"),
+          tr("Show ReaDive in"),
           "",
           segments(
-            tr("Show Opensky in"),
+            tr("Show ReaDive in"),
             [
               ["bar", tr(places[0])],
               ["dock", tr(places[1])],
@@ -319,7 +319,7 @@ const pages = {
       section("language", tr("Language"), languageName(prefs.language)),
       prefs.voice &&
         toggles(
-          tr("Start listening when Opensky opens"),
+          tr("Start listening when ReaDive opens"),
           prefs.hears === "ai" &&
             tr(
               "Your voice and screen go to {service} until you stop. This can cost money.",
@@ -410,7 +410,7 @@ const pages = {
           {
             value: "never",
             title: tr("Never"),
-            detail: tr("Opensky acts without checking with you."),
+            detail: tr("ReaDive acts without checking with you."),
           },
         ],
         prefs.reviewMode,
@@ -450,13 +450,13 @@ const pages = {
       return [
         tip(
           tr(
-            "Your desktop doesn’t let apps set this. Add a shortcut in its keyboard settings that opens Opensky.",
+            "Your desktop doesn’t let apps set this. Add a shortcut in its keyboard settings that opens ReaDive.",
           ),
         ),
       ];
     return [
       caps(prefs.shortcutKeys),
-      tip(tr("Opens and hides Opensky from any app.")),
+      tip(tr("Opens and hides ReaDive from any app.")),
       two(btn("sec", tr("Change"), () => recordShortcut())),
     ];
   },
@@ -470,7 +470,7 @@ const pages = {
       section(
         "instructions",
         tr("Instructions"),
-        tr("How Opensky should work with you"),
+        tr("How ReaDive should work with you"),
       ),
       row(
         tr("Pause when I move the mouse"),
@@ -560,7 +560,7 @@ const pages = {
   },
   updates() {
     return [
-      row("Opensky " + prefs.version, prefs.updateProgress, ""),
+      row("ReaDive " + prefs.version, prefs.updateProgress, ""),
       prefs.packaged &&
         toggles(
           tr("Check every day"),

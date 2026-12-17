@@ -1,0 +1,42 @@
+{
+  "appId": "app.readive.desktop",
+  "productName": "ReaDive",
+  "npmRebuild": false,
+  "compression": "store",
+  "icon": "assets/icon.png",
+  "files": [
+    "app/**",
+    "assets/**",
+    "bin/**",
+    "!node_modules/@tesseract.js-data/eng/4.0.0/**",
+    "!node_modules/@koromix/koffi-win32-*/**",
+    "!node_modules/@koromix/koffi-linux-*/**"
+  ],
+  "extraResources": [
+    "LICENSE",
+    "UPSTREAM_CREDITS.md"
+  ],
+  "mac": {
+    "target": [
+      "dir"
+    ],
+    "identity": null,
+    "hardenedRuntime": false,
+    "extraResources": [
+      {
+        "from": "vendor/whisper/mac-${arch}",
+        "to": "whisper",
+        "filter": [
+          "whisper-server",
+          "ggml-base-q5_1.bin",
+          "LICENSE"
+        ]
+      }
+    ],
+    "extendInfo": {
+      "CFBundleDisplayName": "ReaDive",
+      "CFBundleName": "ReaDive",
+      "NSMicrophoneUsageDescription": "ReaDive listens while voice control is active."
+    }
+  }
+}

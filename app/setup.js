@@ -116,16 +116,23 @@ function show(...nodes) {
   view.replaceChildren(...nodes.filter(Boolean));
 }
 const line = (state, title, detail, right) => {
+  const copyBox = words(title, detail);
   const node = h(
     ".ln",
     null,
     h("span.st" + (state ? "." + state : "")),
-    words(title, detail),
+    copyBox,
     h("span.r", null, right),
   );
   node.state = (next, text) => {
     node.firstChild.className = "st" + (next ? " " + next : "");
     if (text !== undefined) node.lastChild.textContent = text;
+  };
+  node.setText = (nextTitle, nextDetail) => {
+    copyBox.replaceChildren(
+      nextTitle,
+      nextDetail ? h("small", null, nextDetail) : "",
+    );
   };
   return node;
 };
@@ -195,10 +202,10 @@ const screens = {
       copy(
         tr("Your computer, by voice"),
         tr(
-          "Say what you want, or type it. Opensky sees your screen and does the clicking.",
+          "Say what you want, or type it. ReaDive sees your screen and does the clicking.",
         ),
       ),
-      foot(primary(tr("Set up Opensky"), after)),
+      foot(primary(tr("Set up ReaDive"), after)),
     );
     demo(text, canvas, mark, stop);
   },
@@ -235,12 +242,12 @@ const screens = {
             tr("The microphone is off"),
             tr(
               mac()
-                ? "Wrong button? Easy to fix. macOS only asks once, so the switch is now in System Settings. Opensky takes you straight to it."
-                : "Windows keeps the switch in Settings. Opensky takes you straight to it.",
+                ? "Wrong button? Easy to fix. macOS only asks once, so the switch is now in System Settings. ReaDive takes you straight to it."
+                : "Windows keeps the switch in Settings. ReaDive takes you straight to it.",
             ),
           )
         : copy(
-            tr("Let Opensky hear you"),
+            tr("Let ReaDive hear you"),
             tr(
               mac()
                 ? "Press the button, then choose Allow when your Mac asks. Your speech turns into text right on this Mac."
@@ -282,12 +289,12 @@ const screens = {
       h(
         ".stage.paper.in",
         null,
-        h("h2", null, tr("Things you can say")),
+        h("h2", null, "使用示例（连好 AI 后可以这样说）"),
         h(".roll", null, roll),
       ),
       copy(
-        tr("Say {phrase}", { phrase: say(scrollPhrase()) }),
-        tr("Go ahead. It’s listening."),
+        `现在测试麦克风：请说“${scrollPhrase()}”`,
+        "正在离线收音识别中，说完稍等半秒会自动通过测试；也可以直接点右下角跳过。",
       ),
       foot(link(tr("Skip"), after)),
     );
@@ -469,16 +476,18 @@ const screens = {
   async mcp() {
     const mine = token;
     const isWB = selectedMcpClient === "workbuddy";
+    const clientLabel = isWB ? "腾讯 WorkBuddy" : "AntiGravity";
+    const installAction = isWB ? "install-workbuddy" : "install-antigravity";
     const title = isWB
       ? "一键接入腾讯 WorkBuddy（MCP）"
-      : "接入 AntiGravity / Claude Code（MCP）";
+      : "一键接入 AntiGravity / Claude Code（MCP）";
     const subtitle = isWB
-      ? "把 ReaDive 挂载成 WorkBuddy 的“眼睛和手”，在对话框里直接语音或打字操控电脑。"
-      : "把 ReaDive 挂载成 AntiGravity / Claude Code / Cursor 的 MCP 桌面视觉与操控工具。";
+      ? "无需手动复制粘贴，点一下自动写入 WorkBuddy 配置，让它长出桌面“眼睛和手”。"
+      : "无需手动复制粘贴，点一下自动写入 AntiGravity 配置（同时提供 Claude Code / Cursor 命令）。";
     const statusLine = line("go", "正在检测本机 MCP 配置…", "");
     const codeBox = h("pre.mcp-code", null, "Loading…");
-    const copyBtn = btn("sec", "复制配置 JSON", null);
-    const mainBtn = primary(isWB ? "一键写入 WorkBuddy 配置" : "继续", null);
+    const copyBtn = btn("sec", "复制 JSON（备用）", null);
+    const mainBtn = primary(`一键写入 ${clientLabel} 配置`, null);
     show(
       copy(title, subtitle, true),
       h(
@@ -489,7 +498,7 @@ const screens = {
         h(
           ".from",
           null,
-          "内置 10 项桌面工具：截屏看图、局部放大、安全点击（内置中文转账/删除高危拦截）、中文防乱码输入、快捷键、一键开微信/飞书/剪映等。",
+          "写入后无需安装 Node.js，直接复用 ReaDive 内置运行时，支持截屏看图、安全点击（中文转账/删除高危拦截）、中文防乱码输入与一键开微信/飞书/剪映。",
         ),
       ),
       foot(
@@ -507,66 +516,67 @@ const screens = {
     try {
       const info = await sky.invoke("mcpSetup", "info");
       if (mine !== token) return;
+      const targetPath = isWB ? info.workbuddyPath : info.antigravityPath;
+      const installed = isWB
+        ? info.workbuddyInstalled
+        : info.antigravityInstalled;
       const snippet = JSON.stringify(
-        isWB ? info.configs.workbuddy.json : info.configs.antigravityOrCursor,
+        isWB ? info.configs.workbuddy.json : info.configs.antigravity.json,
         null,
         2,
       );
       codeBox.textContent = isWB
-        ? `// 写入路径：${info.workbuddyPath}\n${snippet}`
-        : `// AntiGravity / Cursor mcp.json：\n${snippet}\n\n// Claude Code 一行命令：\n${info.configs.claudeCode.command}`;
+        ? `// 自动写入路径：${targetPath}\n${snippet}`
+        : `// 自动写入路径：${targetPath}\n${snippet}\n\n// Claude Code 命令行接入：\n${info.configs.claudeCode.command}`;
       copyBtn.onclick = async () => {
         try {
           await navigator.clipboard.writeText(snippet);
           copyBtn.textContent = "已复制！";
           setTimeout(() => {
-            if (mine === token) copyBtn.textContent = "复制配置 JSON";
+            if (mine === token) copyBtn.textContent = "复制 JSON（备用）";
           }, 1800);
         } catch {}
       };
-      if (isWB) {
-        if (info.workbuddyInstalled) {
-          statusLine.state("ok", "已接入");
-          statusLine.querySelector("strong").textContent =
-            "WorkBuddy MCP 已就绪";
-          statusLine.querySelector("small").textContent =
-            "配置文件已写入 ~/.workbuddy/mcp.json，重启 WorkBuddy 并在左侧「连接器」看到绿灯即可对话控电脑。";
-          mainBtn.textContent = "继续下一步";
-          mainBtn.onclick = after;
-        } else {
-          statusLine.state("", "未写入");
-          statusLine.querySelector("strong").textContent =
-            "准备写入 ~/.workbuddy/mcp.json";
-          statusLine.querySelector("small").textContent =
-            "会保留你已有的其他 MCP 连接器，仅新增 readive 一项。";
-          mainBtn.onclick = async () => {
-            mainBtn.disabled = true;
-            mainBtn.textContent = "写入中…";
-            try {
-              await sky.invoke("mcpSetup", "install-workbuddy");
-              if (mine === token) go("mcp");
-            } catch (err) {
-              if (mine !== token) return;
-              statusLine.state("no", "失败");
-              statusLine.querySelector("small").textContent = reason(err);
-              mainBtn.disabled = false;
-              mainBtn.textContent = "重试写入";
-            }
-          };
-        }
+      if (installed) {
+        statusLine.state("ok", "已自动接入");
+        statusLine.setText(
+          `${clientLabel} MCP 已配置完成`,
+          `已写入 ${targetPath}（保留原有配置），重启 ${clientLabel} 后即可直接调用 ReaDive 控电脑。`,
+        );
+        mainBtn.textContent = "重新覆盖写入并继续";
+        mainBtn.onclick = async () => {
+          mainBtn.disabled = true;
+          try {
+            await sky.invoke("mcpSetup", installAction);
+          } catch {}
+          if (mine === token) after();
+        };
       } else {
-        statusLine.state("ok", "已生成");
-        statusLine.querySelector("strong").textContent =
-          "AntiGravity / Claude Code / Cursor 通用配置";
-        statusLine.querySelector("small").textContent =
-          "点击下方「复制配置 JSON」，粘进对应客户端的 MCP 配置后重启即可直接调用 ReaDive。";
-        mainBtn.textContent = "继续下一步";
-        mainBtn.onclick = after;
+        statusLine.state("", "待写入");
+        statusLine.setText(
+          `点击右下角按钮，自动写入 ${clientLabel}`,
+          `目标文件：${targetPath}（仅新增 readive，不覆盖你现有的其他 MCP）。`,
+        );
+        mainBtn.textContent = `一键写入 ${clientLabel} 配置`;
+        mainBtn.onclick = async () => {
+          mainBtn.disabled = true;
+          mainBtn.textContent = "写入中…";
+          try {
+            await sky.invoke("mcpSetup", installAction);
+            if (mine === token) go("mcp");
+          } catch (err) {
+            if (mine !== token) return;
+            statusLine.state("no", "写入失败");
+            statusLine.setText("自动写入失败", reason(err));
+            mainBtn.disabled = false;
+            mainBtn.textContent = "重试写入";
+          }
+        };
       }
     } catch (err) {
       if (mine !== token) return;
       statusLine.state("no", "读取失败");
-      statusLine.querySelector("small").textContent = reason(err);
+      statusLine.setText("无法读取 MCP 配置", reason(err));
       mainBtn.textContent = "继续";
       mainBtn.onclick = after;
     }
@@ -604,7 +614,7 @@ const screens = {
     show(
       copy(
         tr("Connecting ChatGPT"),
-        tr("Opensky handles each of these for you."),
+        tr("ReaDive handles each of these for you."),
         true,
       ),
       h(".card.in.d2", null, add, progress, sign, pick),
@@ -645,7 +655,7 @@ const screens = {
       pick.state("ok", modelName(best.id));
       view.querySelector("h1").textContent = tr("ChatGPT is connected");
       $("sub").textContent = tr(
-        "Opensky picked {model}. You can change it in Settings.",
+        "ReaDive picked {model}. You can change it in Settings.",
         { model: modelName(best.id) },
       );
       next.disabled = false;
@@ -735,7 +745,7 @@ const screens = {
         );
         if (!state.supported) {
           $("sub").textContent = tr(
-            "This needs the Opensky app for macOS or Windows. Connect Ollama or another server instead.",
+            "This needs the ReaDive app for macOS or Windows. Connect Ollama or another server instead.",
           );
           next.textContent = tr("Choose another way");
           next.onclick = () => go("ai");
@@ -833,7 +843,7 @@ const screens = {
               )
             : service
               ? tr(
-                  "Encrypted on {computer}. Only ever sent to {service}, never to Opensky.",
+                  "Encrypted on {computer}. Only ever sent to {service}, never to ReaDive.",
                   { computer: here(), service: service.name },
                 )
               : tr(
@@ -881,7 +891,7 @@ const screens = {
           ".from",
           null,
           known.unknown
-            ? tr("Opensky doesn’t recognize this key. It works with keys from")
+            ? tr("ReaDive doesn’t recognize this key. It works with keys from")
             : tr("Works with keys from these. Choose one to get a key."),
           h(
             ".chips",
@@ -908,7 +918,7 @@ const screens = {
         isGeminiHint
           ? "粘贴 Google AI Studio 的 Gemini API Key（AIza...），自动解锁 Gemini 4 Live 实时语音视觉与 Gemini 4 Neon。"
           : tr(
-              "Opensky works out who it’s from and suggests a model. You’ll find more in Settings.",
+              "ReaDive works out who it’s from and suggests a model. You’ll find more in Settings.",
             ),
         true,
       ),
@@ -1150,7 +1160,7 @@ const screens = {
     const heading = all
       ? [
           "You’re in control",
-          "Say or press Stop at any time to end what Opensky is doing.",
+          "Say or press Stop at any time to end what ReaDive is doing.",
         ]
       : trouble === "later"
         ? [
@@ -1158,9 +1168,9 @@ const screens = {
             "You can turn it on now, or carry on and do it later.",
           ]
         : [
-            "Let Opensky help on screen",
+            "Let ReaDive help on screen",
             mac()
-              ? "macOS asks you to allow two things. Drag Opensky into each list and you’re done."
+              ? "macOS asks you to allow two things. Drag ReaDive into each list and you’re done."
               : "Your desktop asks once. Pick a screen, turn on remote interaction, then press Share.",
           ];
     show(
@@ -1173,14 +1183,14 @@ const screens = {
           tr("Click and type"),
           tr("Only when you ask for something"),
           input,
-          tr("Off. Opensky can explain and point, but can’t click."),
+          tr("Off. ReaDive can explain and point, but can’t click."),
         ),
         row(
           "scr",
           tr("See your screen"),
           tr("To find the right button, and to check its work"),
           screen,
-          tr("Off. Opensky can’t find things on your screen."),
+          tr("Off. ReaDive can’t find things on your screen."),
         ),
       ),
       all
@@ -1290,7 +1300,7 @@ const screens = {
         keys.length > 0 && on(keys.join(mac() ? " " : " + ")),
       ),
       copy(
-        tr("Opensky is ready"),
+        tr("ReaDive is ready"),
         keys.length
           ? tr(
               mac()
@@ -1302,7 +1312,7 @@ const screens = {
       ),
       foot(
         prefs.startAtLoginAvailable && toggle,
-        primary(tr("Start using Opensky"), () => sky.invoke("setup", "finish")),
+        primary(tr("Start using ReaDive"), () => sky.invoke("setup", "finish")),
       ),
     );
   },
@@ -1459,14 +1469,14 @@ const tasks = [
   {
     ask: "How do I make text bigger?",
     text: "Ask how, and it shows you where to click.",
-    done: ["There it is", "Click it yourself, or ask Opensky to do it."],
+    done: ["There it is", "Click it yourself, or ask ReaDive to do it."],
   },
   {
     ask: "Put my screenshots in a folder",
     text: "Before it moves, sends or buys anything, it checks with you.",
     done: [
       "That’s all it takes",
-      "Opensky always asks before a step like that.",
+      "ReaDive always asks before a step like that.",
     ],
   },
 ];

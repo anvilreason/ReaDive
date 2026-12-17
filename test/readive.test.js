@@ -232,10 +232,14 @@ test("ReaDive MCP Server handles protocol, screenshot, safety guard, and stdio",
   assert.equal(actions[1].action, "open");
   assert.equal(actions[1].text, "wechat");
 
-  // 7. desktop_doctor includes WorkBuddy MCP config
+  // 7. desktop_doctor includes WorkBuddy & AntiGravity MCP config
   const doc = await server.callTool("desktop_doctor");
   const parsedDoc = JSON.parse(doc.content[0].text);
   assert.match(parsedDoc.mcpConfigs.workbuddy.configPath, /\.workbuddy/);
+  assert.match(
+    parsedDoc.mcpConfigs.antigravity.configPath,
+    /\.gemini.*mcp_config\.json$/,
+  );
   assert.equal(
     parsedDoc.presets.find((p) => p.id === "kimi").configured,
     true,

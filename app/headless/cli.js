@@ -455,7 +455,7 @@ async function main({
   try {
     options = parse(argv);
   } catch (e) {
-    stderr.write(e.message + "\nRun opensky-cli --help for usage.\n");
+    stderr.write(e.message + "\nRun readive --help for usage.\n");
     return 2;
   }
   if (options.help) {
