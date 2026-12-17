@@ -479,33 +479,48 @@ const screens = {
   async mcp() {
     const mine = token;
     const meta = {
-      workbuddy: {
-        label: "腾讯 WorkBuddy",
-        action: "install-workbuddy",
-        title: "接入腾讯 WorkBuddy（账号登录）",
-        sub: "一键写入 WorkBuddy 配置后重启客户端，登录你的 WorkBuddy 账号即可消耗自有额度控电脑。",
-      },
       antigravity: {
         label: "AntiGravity",
         action: "install-antigravity",
-        title: "接入 AntiGravity（账号登录）",
-        sub: "一键写入 AntiGravity 配置后重启客户端，登录你的账号即可直接调用 ReaDive 控电脑。",
+        title: "接入 AntiGravity（MCP）",
+        sub: "可直接一键写入，或复制下方 MCP 配置粘贴进 AntiGravity，连上后消耗你的 AntiGravity 额度。",
+      },
+      codex: {
+        label: "Codex",
+        action: "install-codex",
+        title: "接入 Codex（MCP / 账号直连）",
+        sub: "可直接一键写入或复制 TOML 粘贴进 ~/.codex/config.toml，也可点左下角直接登录 ChatGPT 账号。",
       },
       "claude-code": {
         label: "Claude Code",
         action: "install-claude-code",
-        title: "接入 Claude Code（账号登录）",
-        sub: "一键写入本机 Claude Code 配置，登录你的 Claude 账号即可消耗自有套餐额度控电脑。",
+        title: "接入 Claude Code（MCP）",
+        sub: "可直接一键写入，或复制下方 JSON / 终端命令接入 Claude Code，消耗你的 Claude 套餐额度。",
+      },
+      workbuddy: {
+        label: "WorkBuddy",
+        action: "install-workbuddy",
+        title: "接入腾讯 WorkBuddy（MCP）",
+        sub: "可直接一键写入，或复制下方 JSON 粘贴进 WorkBuddy，连上后消耗你的 WorkBuddy 额度。",
+      },
+      generic: {
+        label: "通用 MCP",
+        action: null,
+        title: "复制通用 MCP 配置（Kimi / DeepSeek / 通义千问等客户端）",
+        sub: "把下方标准 MCP JSON 粘贴到任意支持 MCP 的 Agent 或国内模型客户端，连上后直接消耗你自己的额度。",
       },
     };
     const currentKey = Object.hasOwn(meta, selectedMcpClient)
       ? selectedMcpClient
-      : "workbuddy";
+      : "antigravity";
     const infoMeta = meta[currentKey];
-    const statusLine = line("go", "正在检测本机配置…", "");
+    const statusLine = line("go", "正在读取本机 MCP 配置…", "");
     const codeBox = h("pre.mcp-code", null, "Loading…");
-    const copyBtn = btn("sec", "复制 JSON（备用）", null);
-    const mainBtn = primary(`一键接入 ${infoMeta.label}`, null);
+    const copyBtn = btn("sec", "一键复制 MCP 配置", null);
+    const mainBtn = primary(
+      infoMeta.action ? `一键写入 ${infoMeta.label}` : "完成",
+      null,
+    );
     const switcher = h(
       ".chips",
       null,
@@ -528,11 +543,17 @@ const screens = {
       h(
         ".card.in.d2",
         null,
-        h(".from", null, "切换其他 Agent 产品：", switcher),
+        h(".from", null, "切换接入对象（均支持直接复制配置）：", switcher),
         statusLine,
         codeBox,
       ),
-      foot(copyBtn, mainBtn),
+      foot(
+        currentKey === "codex"
+          ? link("直接登录 ChatGPT 账号 →", () => go("chatgpt"))
+          : null,
+        copyBtn,
+        mainBtn,
+      ),
     );
     try {
       const info = await sky.invoke("mcpSetup", "info");
@@ -542,40 +563,65 @@ const screens = {
           ? info.workbuddyPath
           : currentKey === "claude-code"
             ? info.claudeCodePath
-            : info.antigravityPath;
+            : currentKey === "codex"
+              ? info.codexPath
+              : currentKey === "antigravity"
+                ? info.antigravityPath
+                : "任意支持标准 MCP 的客户端配置";
       const installed =
         currentKey === "workbuddy"
           ? info.workbuddyInstalled
           : currentKey === "claude-code"
             ? info.claudeCodeInstalled
-            : info.antigravityInstalled;
-      const snippet = JSON.stringify(
-        currentKey === "workbuddy"
-          ? info.configs.workbuddy.json
-          : info.configs.antigravity.json,
-        null,
-        2,
-      );
+            : currentKey === "codex"
+              ? info.codexInstalled
+              : currentKey === "antigravity"
+                ? info.antigravityInstalled
+                : false;
+      const copyPayload =
+        currentKey === "codex"
+          ? info.configs.codex.toml
+          : JSON.stringify(
+              currentKey === "workbuddy"
+                ? info.configs.workbuddy.json
+                : currentKey === "claude-code"
+                  ? info.configs.claudeCode.json
+                  : currentKey === "antigravity"
+                    ? info.configs.antigravity.json
+                    : info.configs.generic.json,
+              null,
+              2,
+            );
       codeBox.textContent =
-        currentKey === "claude-code"
-          ? `// 自动写入路径：${targetPath}\n${snippet}\n\n// 或在终端执行：\n${info.configs.claudeCode.command}`
-          : `// 自动写入路径：${targetPath}\n${snippet}`;
+        currentKey === "codex"
+          ? `# 粘贴到 ${targetPath}：\n${copyPayload}`
+          : currentKey === "claude-code"
+            ? `// 粘贴到 ${targetPath}：\n${copyPayload}\n\n// 或在终端执行：\n${info.configs.claudeCode.command}`
+            : `// 粘贴到 ${targetPath}：\n${copyPayload}`;
       copyBtn.onclick = async () => {
         try {
-          await navigator.clipboard.writeText(snippet);
-          copyBtn.textContent = "已复制！";
+          await navigator.clipboard.writeText(copyPayload);
+          copyBtn.textContent = "已复制配置！";
           setTimeout(() => {
-            if (mine === token) copyBtn.textContent = "复制 JSON（备用）";
+            if (mine === token) copyBtn.textContent = "一键复制 MCP 配置";
           }, 1800);
         } catch {}
       };
-      if (installed) {
+      if (!infoMeta.action) {
+        statusLine.state("ok", "可随时复制");
+        statusLine.setText(
+          "标准 MCP 配置已生成",
+          "复制下方 JSON 粘进任意支持 Kimi / DeepSeek / 通义千问 / 豆包 / 智谱 / 小爱的 MCP 客户端即可直连。",
+        );
+        mainBtn.textContent = "完成";
+        mainBtn.onclick = after;
+      } else if (installed) {
         statusLine.state("ok", "已自动接入");
         statusLine.setText(
-          `${infoMeta.label} 已配置完成`,
-          `已写入 ${targetPath}，在 ${infoMeta.label} 中登录你的账号后即可直接调用 ReaDive。`,
+          `${infoMeta.label} MCP 已就绪`,
+          `已写入 ${targetPath}（保留原有配置），重启 ${infoMeta.label} 后即可直接使用。`,
         );
-        mainBtn.textContent = "更新配置并完成";
+        mainBtn.textContent = "更新写入并完成";
         mainBtn.onclick = async () => {
           mainBtn.disabled = true;
           try {
@@ -586,10 +632,10 @@ const screens = {
       } else {
         statusLine.state("", "待接入");
         statusLine.setText(
-          `点击右下角按钮，一键接入 ${infoMeta.label}`,
-          `自动写入 ${targetPath}（完整保留你的原有配置）。`,
+          `支持一键写入或手动复制给 ${infoMeta.label}`,
+          `配置文件：${targetPath}（仅新增 readive，不覆盖原有配置）。`,
         );
-        mainBtn.textContent = `一键接入 ${infoMeta.label}`;
+        mainBtn.textContent = `一键写入 ${infoMeta.label}`;
         mainBtn.onclick = async () => {
           mainBtn.disabled = true;
           mainBtn.textContent = "写入中…";
@@ -599,7 +645,7 @@ const screens = {
           } catch (err) {
             if (mine !== token) return;
             statusLine.state("no", "写入失败");
-            statusLine.setText("自动写入失败", reason(err));
+            statusLine.setText("自动写入失败，可点左侧一键复制手动粘贴", reason(err));
             mainBtn.disabled = false;
             mainBtn.textContent = "重试写入";
           }
@@ -1180,7 +1226,14 @@ const screens = {
         note,
         below,
       ),
-      foot(portalBtn, next),
+      foot(
+        link("或复制 MCP 接入 Agent →", () => {
+          selectedMcpClient = "generic";
+          go("mcp");
+        }),
+        portalBtn,
+        next,
+      ),
     );
     if (activePreset) {
       applyPreset(activePreset, false);

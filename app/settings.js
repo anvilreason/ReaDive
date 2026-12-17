@@ -260,23 +260,27 @@ const pages = {
     return [find, list];
   },
   switch() {
-    const setup = (step) => () => sky.invoke("openSetup", step).catch(fail);
+    const setup = (step) => () => {
+      closeSettings();
+      sky.invoke("openSetup", step).catch(fail);
+    };
     return [
-      h(".lab", null, "连接 Agent 产品（账号登录）"),
-      opens("Codex（ChatGPT）", "登录 ChatGPT 账号，使用你的现有套餐", setup("chatgpt")),
-      opens("Claude Code", "一键接入已登录的 Claude Code 账号", setup("mcp:claude-code")),
-      opens("WorkBuddy（腾讯）", "一键接入已登录的腾讯 WorkBuddy", setup("mcp:workbuddy")),
-      opens("AntiGravity", "一键接入已登录的 AntiGravity", setup("mcp:antigravity")),
-      h(".lab", null, "连接外部模型供应商（API Key）"),
-      opens("Claude", "登录获取 API Key，使用 Claude 视觉模型", setup("preset:claude")),
-      opens("Gemini", "登录 Google AI Studio，支持 4 Live 实时", setup("key:Google")),
-      opens("Kimi（月之暗面）", "国内直连 · 登录月之暗面获取 API Key", setup("preset:kimi")),
-      opens("DeepSeek", "国内直连 · 登录 DeepSeek 获取 API Key", setup("preset:deepseek")),
-      opens("通义千问", "国内直连 · 登录阿里云百炼获取 API Key", setup("preset:qwen")),
-      opens("智谱清言", "国内直连 · 登录智谱开放平台获取 API Key", setup("preset:zhipu")),
-      opens("豆包视觉", "国内直连 · 登录火山方舟获取 API Key", setup("preset:doubao")),
-      opens("小爱 / 小米 MiMo", "国内直连 · 登录小米开放平台获取 API Key", setup("preset:xiaomi")),
-      opens("OpenAI API", "使用 OpenAI API Key 独立按量计费", setup("key:OpenAI")),
+      h(".lab", null, "连接 Agent 产品（账号登录 / MCP）"),
+      opens("Codex（ChatGPT）", "登录账号直连，或复制/写入 Codex MCP", setup("mcp:codex")),
+      opens("Claude Code", "复制或一键写入 Claude Code MCP", setup("mcp:claude-code")),
+      opens("WorkBuddy（腾讯）", "复制或一键写入腾讯 WorkBuddy MCP", setup("mcp:workbuddy")),
+      opens("AntiGravity", "复制或一键写入 AntiGravity MCP", setup("mcp:antigravity")),
+      h(".lab", null, "连接外部模型供应商（API Key / 通用 MCP）"),
+      opens("Claude", "API Key 直连，或复制 MCP 接入客户端", setup("preset:claude")),
+      opens("Gemini", "Google AI Studio Key / 4 Live 实时", setup("key:Google")),
+      opens("Kimi（月之暗面）", "API Key 直连，或复制 MCP 接入 Agent", setup("preset:kimi")),
+      opens("DeepSeek", "API Key 直连，或复制 MCP 接入 Agent", setup("preset:deepseek")),
+      opens("通义千问", "API Key 直连，或复制 MCP 接入 Agent", setup("preset:qwen")),
+      opens("智谱清言", "API Key 直连，或复制 MCP 接入 Agent", setup("preset:zhipu")),
+      opens("豆包视觉", "API Key 直连，或复制 MCP 接入 Agent", setup("preset:doubao")),
+      opens("小爱 / 小米 MiMo", "API Key 直连，或复制 MCP 接入 Agent", setup("preset:xiaomi")),
+      opens("OpenAI API", "API Key 独立计费，或复制 MCP 接入", setup("key:OpenAI")),
+      opens("通用 MCP 客户端", "一键复制标准 MCP JSON，支持任意 Agent", setup("mcp:generic")),
       tip("新连接验证通过前，当前 AI 会保持可用。"),
     ];
   },

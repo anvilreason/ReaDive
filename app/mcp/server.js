@@ -204,13 +204,16 @@ function defaultDriver(platform = process.platform) {
 
 function buildClientConfigs(binPath) {
   const resolved = path.resolve(binPath);
-  const workbuddyPath = path.join(os.homedir(), ".workbuddy", "mcp.json");
+  const home = os.homedir();
+  const workbuddyPath = path.join(home, ".workbuddy", "mcp.json");
   const antigravityPath = path.join(
-    os.homedir(),
+    home,
     ".gemini",
     "config",
     "mcp_config.json",
   );
+  const codexPath = path.join(home, ".codex", "config.toml");
+  const claudeCodePath = path.join(home, ".claude.json");
   const isElectron = Boolean(process.versions && process.versions.electron);
   const entry = isElectron
     ? {
@@ -222,6 +225,15 @@ function buildClientConfigs(binPath) {
         command: process.execPath,
         args: [resolved],
       };
+  const escToml = (s) => String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  const codexToml = [
+    "[mcp_servers.readive]",
+    `command = "${escToml(entry.command)}"`,
+    `args = ["${escToml(resolved)}"]`,
+    ...(isElectron
+      ? ["", "[mcp_servers.readive.env]", 'ELECTRON_RUN_AS_NODE = "1"']
+      : []),
+  ].join("\n");
   return {
     workbuddy: {
       configPath: workbuddyPath,
@@ -239,10 +251,32 @@ function buildClientConfigs(binPath) {
         },
       },
     },
+    codex: {
+      configPath: codexPath,
+      toml: codexToml,
+      json: {
+        mcpServers: {
+          readive: entry,
+        },
+      },
+    },
     claudeCode: {
+      configPath: claudeCodePath,
       command: isElectron
         ? `claude mcp add -e ELECTRON_RUN_AS_NODE=1 readive -- "${process.execPath}" "${resolved}"`
         : `claude mcp add readive -- "${process.execPath}" "${resolved}"`,
+      json: {
+        mcpServers: {
+          readive: entry,
+        },
+      },
+    },
+    generic: {
+      json: {
+        mcpServers: {
+          readive: entry,
+        },
+      },
     },
     antigravityOrCursor: {
       mcpServers: {

@@ -590,7 +590,10 @@ handle("openLink", (address) => {
     throw Error("ReaDive only opens secure web addresses.");
   return shell.openExternal(url.href);
 });
-handle("openSetup", (step) => setup.open(step));
+handle("openSetup", (step) => {
+  ui("collapse");
+  return setup.open(step);
+});
 // Setup reports where it is. Once somebody reaches the practice, ReaDive is
 // ready to use, so closing the window there doesn't start it over next time.
 const onboard = (next) => ({
@@ -1606,7 +1609,8 @@ handle("mcpSetup", (action) => {
   const configs = buildClientConfigs(binPath);
   const wbPath = configs.workbuddy.configPath;
   const agPath = configs.antigravity.configPath;
-  const ccPath = path.join(os.homedir(), ".claude.json");
+  const ccPath = configs.claudeCode.configPath;
+  const codexPath = configs.codex.configPath;
   const readJsonConfig = (targetPath) => {
     try {
       const parsed = JSON.parse(fs.readFileSync(targetPath, "utf8"));
@@ -1617,6 +1621,14 @@ handle("mcpSetup", (action) => {
       };
     } catch {
       return { exists: false, installed: false, data: { mcpServers: {} } };
+    }
+  };
+  const readCodexConfig = () => {
+    try {
+      const raw = fs.readFileSync(codexPath, "utf8");
+      return { exists: true, installed: /\[mcp_servers\.readive\]/.test(raw), raw };
+    } catch {
+      return { exists: false, installed: false, raw: "" };
     }
   };
   const installInto = (targetPath, serverEntry) => {
@@ -1642,11 +1654,23 @@ handle("mcpSetup", (action) => {
     return installInto(agPath, configs.antigravity.json.mcpServers.readive);
   }
   if (action === "install-claude-code") {
-    return installInto(ccPath, configs.antigravity.json.mcpServers.readive);
+    return installInto(ccPath, configs.claudeCode.json.mcpServers.readive);
+  }
+  if (action === "install-codex") {
+    const cur = readCodexConfig();
+    const cleaned = cur.raw.replace(
+      /\n?\[mcp_servers\.readive\][\s\S]*?(?=\n\[(?!mcp_servers\.readive\.)|$)/g,
+      "",
+    );
+    const next = (cleaned.trimEnd() ? cleaned.trimEnd() + "\n\n" : "") + configs.codex.toml + "\n";
+    fs.mkdirSync(path.dirname(codexPath), { recursive: true });
+    fs.writeFileSync(codexPath, next, "utf8");
+    return { ok: true, installed: true, path: codexPath, configs };
   }
   const wb = readJsonConfig(wbPath);
   const ag = readJsonConfig(agPath);
   const cc = readJsonConfig(ccPath);
+  const cx = readCodexConfig();
   return {
     workbuddyInstalled: wb.installed,
     workbuddyPath: wbPath,
@@ -1654,6 +1678,8 @@ handle("mcpSetup", (action) => {
     antigravityPath: agPath,
     claudeCodeInstalled: cc.installed,
     claudeCodePath: ccPath,
+    codexInstalled: cx.installed,
+    codexPath,
     configs,
   };
 });
@@ -2146,10 +2172,12 @@ else
       ...(mac ? { type: "panel" } : type),
     });
     visibility = new Visibility(bar);
-    if (waylandOnly)
-      bar.on("blur", () => {
-        previous = undefined;
-      });
+    bar.on("blur", () => {
+      if (waylandOnly) previous = undefined;
+      // Clicking outside the bar/settings dropdown automatically collapses it
+      // back into the slim Dynamic-Island-like top bar.
+      ui("collapse");
+    });
     bar.setBounds(layout.place(primary().workArea, null));
     if (process.platform === "win32")
       stopActiveWatch = watchActiveWindow(bar, () => {

@@ -516,6 +516,16 @@ sky.on("ui", async (name, data) => {
     case "open":
       openSettings(data);
       break;
+    case "collapse":
+      if (!$("settings").hidden) closeSettings();
+      if (
+        !$("sheet").hidden &&
+        !["notice", "update"].includes($("sheet").dataset.kind)
+      ) {
+        closeSheet();
+        refresh();
+      }
+      break;
     case "focus":
       if ($("settings").hidden) input.focus();
       break;

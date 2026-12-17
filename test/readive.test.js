@@ -263,6 +263,8 @@ test("ReaDive MCP Server handles protocol, screenshot, safety guard, and stdio",
     parsedDoc.mcpConfigs.antigravity.configPath,
     /\.gemini.*mcp_config\.json$/,
   );
+  assert.match(parsedDoc.mcpConfigs.codex.toml, /\[mcp_servers\.readive\]/);
+  assert.ok(parsedDoc.mcpConfigs.generic.json.mcpServers.readive);
   assert.equal(
     parsedDoc.presets.find((p) => p.id === "kimi").configured,
     true,
