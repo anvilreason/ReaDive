@@ -105,8 +105,8 @@ const { portalDisplay, portalSource } = require("./gnome");
 const { Login, LOGIN_FLAG } = require("./login");
 const {
   pointerMode,
-  movedDuringAction,
-  watchMovement,
+  movedDeliberately,
+  watchDeliberatePointerMove,
   alignWindowsPointer,
   typeWindowsText,
 } = require("./input-guard");
@@ -1051,8 +1051,7 @@ function disarm() {
 }
 function arm() {
   disarm();
-  const moved = watchMovement(config.pointerMode);
-  let wasFocused = bar && !bar.isDestroyed() ? bar.isFocused() : false;
+  const moved = watchDeliberatePointerMove(config.pointerMode);
   let reading = false;
   const id = (monitor = setInterval(
     async () => {
@@ -1069,10 +1068,9 @@ function arm() {
       }
       if (id !== monitor) return;
       if (bar.isDestroyed()) return disarm();
-      const focusedNow = bar.isFocused();
-      const refocusedByUser = !wasFocused && focusedNow;
-      if (!focusedNow) wasFocused = false;
-      if (moved(current) || driver.typing() || refocusedByUser) {
+      // Only deliberate mouse/trackpad movement beyond the threshold triggers takeover.
+      // Ignore stray keypresses, focus shifts, or non-command background activity.
+      if (moved(current)) {
         live?.interrupt();
         finish(tr("Paused. You took over."), "paused");
       }
@@ -1242,10 +1240,7 @@ async function execute(steps, localOnly, resolveStep) {
     const current = await cursor();
     if (reviewed) last = current;
     if (token !== epoch) throw Error("Cancelled");
-    if (
-      movedDuringAction(mode, last, current) ||
-      driver.typing()
-    )
+    if (movedDeliberately(last, current, config.pointerMode))
       throw Error("Paused · You took control");
     return current;
   };
@@ -1545,7 +1540,7 @@ function connect() {
     // After doing something, a few words are enough. An answer stays open.
     done: (message) =>
       isSideTalkReply(message)
-        ? finish("已忽略旁白 · 随时继续", "note")
+        ? finish("", "side_talk")
         : message.startsWith("Paused · ")
           ? stop(message)
           : finish(
@@ -2205,7 +2200,14 @@ else
     }
     const toggle = () => {
       if (!bar.isVisible() && setup?.pressed()) return;
-      if (bar.isVisible() && bar.isFocused()) {
+      // Pressing the global shortcut while a task is actively running immediately
+      // terminates execution (explicit user stop via shortcut).
+      if (busy) {
+        stop();
+        end("note", "已通过快捷键停止");
+        return;
+      }
+      if (bar.isVisible() && (bar.isFocused() || voice)) {
         stop();
         bar.hide();
       } else {

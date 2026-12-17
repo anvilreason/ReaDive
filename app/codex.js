@@ -316,8 +316,9 @@ class Subscription {
       }
       const intent = classifySpeech(text);
       if (intent.kind === "empty" || intent.kind === "chatter") {
-        // Ignore room side-talk / fillers silently without disrupting the active task!
-        if (!this.turnId) this.status("已忽略旁白 · 随时继续");
+        // Ignore room side-talk / fillers silently without disrupting the active task.
+        // When idle, immediately return to continuous listening (never stuck in busy/paused).
+        if (!this.turnId) this.done("[SIDE_TALK]");
         return;
       }
       if (intent.kind === "stop") {

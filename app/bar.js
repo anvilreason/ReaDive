@@ -245,6 +245,11 @@ function finish({ kind, text, notice: problem }) {
   clearTimeout(startErrorTimer);
   if (kind === "notice") return notice(problem);
   if (kind === "paused") return show("paused", text);
+  if (kind === "side_talk") {
+    // Non-command room conversation: stay continuously listening and ready immediately.
+    show(voice ? "listening" : "idle");
+    return refresh();
+  }
   if (kind === "missed" || kind === "note") {
     show("idle");
     hint = text;

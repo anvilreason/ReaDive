@@ -104,7 +104,7 @@ class ChatCompletions {
         }
         const intent = classifySpeech(text);
         if (intent.kind === "empty" || intent.kind === "chatter") {
-          if (!prevTurn) this.status("已忽略旁白 · 随时继续");
+          if (!prevTurn) this.done("[SIDE_TALK]");
           return;
         }
         if (intent.kind === "stop") {

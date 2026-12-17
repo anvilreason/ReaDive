@@ -20,14 +20,42 @@ test("ReaDive speech intent filter distinguishes chatter, stop, resume, and desk
   assert.equal(classifySpeech("好的我知道了").kind, "chatter");
   assert.equal(classifySpeech("放门口吧谢谢").kind, "chatter");
   assert.equal(classifySpeech("你先忙等会儿聊").kind, "chatter");
-  assert.equal(classifySpeech("停一下").kind, "stop");
-  assert.equal(classifySpeech("别动").kind, "stop");
+  assert.equal(classifySpeech("算了").kind, "chatter");
+  assert.equal(classifySpeech("停一下").kind, "chatter");
+  assert.equal(classifySpeech("外卖到了我马上来").kind, "chatter");
+  assert.equal(classifySpeech("停止任务").kind, "stop");
+  assert.equal(classifySpeech("暂停任务").kind, "stop");
   assert.equal(classifySpeech("继续刚才的任务").kind, "resume");
   assert.ok(classifySpeech("继续吧").prompt.includes("继续"));
   assert.equal(classifySpeech("帮我打开微信").kind, "command");
   assert.equal(classifySpeech("向下滚动").kind, "command");
   assert.equal(isSideTalkReply("[SIDE_TALK]"), true);
   assert.equal(isSideTalkReply("已打开微信"), false);
+});
+
+test("deliberate pointer movement ignores small trackpad jitter and triggers on real slide", () => {
+  const {
+    takeoverThreshold,
+    movedDeliberately,
+    watchDeliberatePointerMove,
+  } = require("../app/input-guard");
+
+  assert.equal(takeoverThreshold(undefined), 28);
+  assert.equal(takeoverThreshold("standard"), 28);
+  assert.equal(takeoverThreshold("sensitive"), 18);
+  assert.equal(takeoverThreshold("controller"), 48);
+
+  const watch = watchDeliberatePointerMove();
+  assert.equal(watch({ x: 500, y: 500 }), false);
+  // Small jitter / palm brush (up to 28px) must NOT trigger takeover
+  assert.equal(watch({ x: 510, y: 505 }), false);
+  assert.equal(watch({ x: 520, y: 515 }), false);
+  assert.equal(watch({ x: 528, y: 500 }), false);
+  // Deliberate slide beyond 28px immediately triggers takeover
+  assert.equal(watch({ x: 529, y: 500 }), true);
+
+  assert.equal(movedDeliberately({ x: 100, y: 100 }, { x: 115, y: 110 }), false);
+  assert.equal(movedDeliberately({ x: 100, y: 100 }, { x: 130, y: 100 }), true);
 });
 
 test("ReaDive China-direct vision presets resolve aliases and env keys", () => {

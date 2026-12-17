@@ -122,10 +122,36 @@ function waitForEnterRelease(held, options) {
   return waitForRelease(held, [13], options);
 }
 
+// Deliberate mouse/trackpad movement thresholds (in logical px) so palm brush,
+// micro-jitter, or window switches never falsely trigger "You took control".
+const takeoverLimits = { sensitive: 18, standard: 28, controller: 48 };
+function takeoverThreshold(mode) {
+  return typeof mode === "string" && Object.hasOwn(takeoverLimits, mode)
+    ? takeoverLimits[mode]
+    : takeoverLimits.standard;
+}
+function movedDeliberately(expected, current, mode) {
+  return distance(expected, current) > takeoverThreshold(mode);
+}
+function watchDeliberatePointerMove(mode) {
+  const limit = takeoverThreshold(mode);
+  let origin;
+  return (point) => {
+    if (!origin) {
+      origin = point;
+      return false;
+    }
+    return distance(origin, point) > limit;
+  };
+}
+
 module.exports = {
   pointerMode,
   movedDuringAction,
   watchMovement,
+  takeoverThreshold,
+  movedDeliberately,
+  watchDeliberatePointerMove,
   alignWindowsPointer,
   windowsTyping,
   typeWindowsText,
