@@ -286,7 +286,7 @@ function codexModels(data) {
       preferred: !!m.isDefault,
       tiers: (m.serviceTiers || [])
         .filter((t) => ["priority", "ultrafast"].includes(t.id))
-        .map((t) => ({ id: t.id, name: t.name })),
+        .map((t) => ({ id: t.id, name: t.name, description: t.description || "" })),
     }))
     .sort(
       (a, b) =>

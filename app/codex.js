@@ -274,6 +274,9 @@ class Subscription {
           this.status("Listening…");
         } else if (!this.activeTurn) {
           this.status("Listening…");
+          // Read the screen while the person is still talking, so a
+          // "点击 X" can be clicked the moment the words are recognized.
+          this.prefetch?.();
         }
       },
       (url, pending) => {
@@ -323,7 +326,14 @@ class Subscription {
       );
     }
     // Recheck the live account catalog before requesting higher usage.
-    this.tier = model.tiers.find((t) => t.id === this.speed)?.id;
+    // Without an explicit choice, use a faster tier when it costs nothing extra.
+    this.tier =
+      model.tiers.find((t) => t.id === this.speed)?.id ||
+      (!this.speed
+        ? model.tiers.find(
+            (t) => t.id === "priority" && !/increased usage/i.test(t.description || ""),
+          )?.id
+        : undefined);
     if (this.tier) this.speech.pauseBlocks = 13;
     this.selected?.(model.id);
     const { thread } = await this.server.request("thread/start", {
@@ -451,6 +461,12 @@ class Subscription {
         return;
       }
       if (this.closed || g !== this.generation) return;
+      // Named on-screen target: click it locally, no model round-trip.
+      if (this.quickClick) {
+        const clicked = await this.quickClick(text);
+        if (this.closed || g !== this.generation) return;
+        if (clicked) return this.done(`已点击「${clicked}」`);
+      }
       audio = null;
     }
     this.thinking = true;

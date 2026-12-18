@@ -19,7 +19,7 @@
     "test": "node --test",
     "pack": "npm run servers && electron-builder --dir --config.appId=app.opensky.desktop.dev --config.mac.extendInfo.CFBundleDisplayName=\"Opensky Dev\"",
     "dist": "npm run servers && electron-builder",
-    "servers": "node scripts/whisper.js && node scripts/llama.js",
+    "servers": "node scripts/whisper.js && node scripts/llama.js && node scripts/ocr.js",
     "whisper": "node scripts/whisper.js",
     "test:whisper": "node scripts/check-whisper.js",
     "test:llama": "node scripts/check-llama.js",
@@ -40,7 +40,8 @@
     "assets": "node scripts/assets.js",
     "demo-previews": "node scripts/start.js scripts/demo-previews.js",
     "screenshots": "node scripts/start.js scripts/screenshots.js",
-    "costs": "node scripts/costs.js"
+    "costs": "node scripts/costs.js",
+    "ocr": "node scripts/ocr.js"
   },
   "build": {
     "appId": "app.readive.desktop",
@@ -72,6 +73,13 @@
           "filter": [
             "llama-server",
             "LICENSE"
+          ]
+        },
+        {
+          "from": "vendor/ocr/mac-${arch}",
+          "to": "ocr",
+          "filter": [
+            "readive-ocr"
           ]
         }
       ],

@@ -32,6 +32,13 @@
           "ggml-base-q5_1.bin",
           "LICENSE"
         ]
+      },
+      {
+        "from": "vendor/ocr/mac-${arch}",
+        "to": "ocr",
+        "filter": [
+          "readive-ocr"
+        ]
       }
     ],
     "extendInfo": {

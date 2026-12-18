@@ -444,6 +444,70 @@ async function navigate(command) {
     if (numberedEpoch === token) numberedEpoch = undefined;
   }
 }
+// Instant clicks: "点击发送" is found with the accessibility tree and on-device
+// OCR (Apple Vision, Chinese and English) and clicked without asking a model.
+// The screen is read while the person is still talking, so the click lands
+// right after the words are recognized.
+const { Ocr } = require("./ocr");
+const { parseClickTarget, findTarget } = require("./quick-click");
+const { named } = require("./controls/cost");
+const ocr = new Ocr();
+let glance = null;
+function barRect() {
+  if (!bar || bar.isDestroyed() || !bar.isVisible()) return null;
+  const d = primary().bounds;
+  const b = bar.getBounds();
+  return {
+    x: ((b.x - d.x) * 1000) / d.width - 8,
+    y: ((b.y - d.y) * 1000) / d.height - 8,
+    w: (b.width * 1000) / d.width + 16,
+    h: (b.height * 1000) / d.height + 16,
+  };
+}
+function glanceAtScreen() {
+  if (!mac || compositor || !ocr.available) return null;
+  const frame = media("frame").catch(() => "");
+  glance = {
+    at: performance.now(),
+    frame,
+    ocr: frame.then((f) => (f ? ocr.read(f) : null)).catch(() => null),
+    items: guard.map().catch(() => []),
+  };
+  return glance;
+}
+async function quickClick(text) {
+  const target = parseClickTarget(text);
+  if (!target || !mac || compositor) return false;
+  const seen =
+    glance && performance.now() - glance.at < 5000 ? glance : glanceAtScreen();
+  glance = null;
+  if (!seen) return false;
+  const [frame, result, items] = await Promise.all([
+    seen.frame,
+    seen.ocr,
+    seen.items,
+  ]);
+  const hit = findTarget(target.label, {
+    items,
+    ocr: result,
+    exclude: barRect(),
+  });
+  if (!hit) return false;
+  const kind = named(hit.label);
+  const step = {
+    action: target.action,
+    x: hit.x,
+    y: hit.y,
+    effect: ["pay", "delete", "run", "send", "move", "agree"].includes(kind)
+      ? kind
+      : "none",
+  };
+  // A screen read moments ago is the baseline the click is checked against.
+  if (frame && performance.now() - seen.at < 1500)
+    guard.observation = { frame, map: Promise.resolve(items) };
+  await act([step]);
+  return hit.label;
+}
 const permissionState = () =>
   permissions(
     process.platform,
@@ -1701,6 +1765,10 @@ function connect() {
     observe: (frame, share = true) =>
       guard.observe(frame, share && config.shareControls === true),
     point: (text) => guard.point(text, config.language),
+    quickClick: (text) => quickClick(text),
+    prefetch: () => {
+      if (!busy) glanceAtScreen();
+    },
     partial: (text) => ui("partial", text),
     numbers: (text) => {
       const command = numberCommand(text, numbers.active, config.language);
@@ -2009,6 +2077,7 @@ async function startListening(requested, automatic) {
   }
   voice = true;
   cancelHide();
+  if (mac) ocr.warm();
   ui("busy", false);
   presence?.setToolTip(listeningTip());
   watchEscape();
@@ -2230,6 +2299,12 @@ async function run(input) {
         finish(tr("Couldn’t find that on your screen."), "reply");
         return;
       }
+      const clicked = await quickClick(input);
+      if (token !== epoch) return;
+      if (clicked) {
+        finish(`已点击「${clicked}」`);
+        return;
+      }
       arm();
       const client = connect();
       const request = client.ask(input);
@@ -2268,6 +2343,7 @@ function windowFor(file, options) {
   return win;
 }
 function cleanup() {
+  ocr.close();
   numbers.clear();
   guard.reset();
   epoch++;

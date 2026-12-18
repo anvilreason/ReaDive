@@ -73,6 +73,8 @@ class ChatCompletions {
           this.status("Listening…");
         } else if (!this.turn) {
           this.status("Listening…");
+          // Read the screen while the person is still talking.
+          this.prefetch?.();
         }
       },
       (audio, pending) => this.ask(null, audio, pending),
@@ -142,6 +144,12 @@ class ChatCompletions {
           return;
         }
         if (turn.signal.aborted) return;
+        // Named on-screen target: click it locally, no model round-trip.
+        if (this.quickClick) {
+          const clicked = await this.quickClick(text);
+          if (turn.signal.aborted) return;
+          if (clicked) return this.done(`已点击「${clicked}」`);
+        }
         audio = null;
       }
       const dialogue =
