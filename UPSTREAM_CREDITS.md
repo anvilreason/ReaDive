@@ -19,3 +19,7 @@ On top of the Opensky MIT core, **ReaDive** (`https://github.com/anvilreason/Rea
 3. **Chinese Lossless Clipboard Input (`app/cn-type.js`)**: Smart clipboard save-paste-restore fallback for non-ASCII / CJK text in headless CLI and MCP execution, preventing Chinese IME interception and character dropping in WeChat, Feishu, WPS, and browsers.
 4. **Expanded Chinese High-Risk Action Safety Guard (`app/controls/cost.js`)**: Reinforced domestic financial, destructive, and messaging action detection (`转账`, `提现`, `发红包`, `确认付款`, `彻底删除`, `清空聊天记录`, `注销账号`, `解散群`, `群发`, `发朋友圈`, WeCom / QQ / WorkBuddy / Xiaohongshu / Douyin / Weibo).
 5. **Chinese Domestic App Launcher & Quick Voice Commands (`app/commands.js`, `app/headless/open.js`)**: Built-in zero-token local launch and shortcuts for WeChat (`微信`), Feishu (`飞书`), DingTalk (`钉钉`), WeCom (`企业微信`), WPS, Jianying (`剪映`), QQ, Doubao (`豆包`), WorkBuddy, Cursor, and VS Code.
+
+## Brand icons
+
+Platform icons in `assets/brands/` come from [LobeHub Icons](https://github.com/lobehub/lobe-icons) (MIT). All trademarks belong to their respective owners.

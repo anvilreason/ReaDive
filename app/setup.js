@@ -1020,16 +1020,16 @@ const screens = {
       go("mcp");
     };
     const agentItems = [
-      { title: "Codex（ChatGPT）", badge: "写入/复制", abbr: "CX", color: "linear-gradient(135deg,#2563eb,#4f46e5)", desc: "一键写入或复制", action: () => openMcp("codex") },
-      { title: "Claude（Claude Code）", badge: "写入/复制", abbr: "CC", color: "linear-gradient(135deg,#d97757,#b45309)", desc: "一键写入或复制", action: () => openMcp("claude-code") },
-      { title: "AntiGravity（Gemini）", badge: "写入/复制", abbr: "AG", color: "linear-gradient(135deg,#7c3aed,#2563eb)", desc: "一键写入或复制", action: () => openMcp("antigravity") },
-      { title: "WorkBuddy", badge: "写入/复制", abbr: "WB", color: "linear-gradient(135deg,#0ea5e9,#0d9488)", desc: "一键写入或复制", action: () => openMcp("workbuddy") },
-      { title: "Kimi", badge: "复制 MCP", abbr: "KM", color: "linear-gradient(135deg,#0f172a,#334155)", desc: "复制 MCP 配置", action: () => openMcp("kimi") },
-      { title: "DeepSeek", badge: "复制 MCP", abbr: "DS", color: "linear-gradient(135deg,#1d4ed8,#3b82f6)", desc: "复制 MCP 配置", action: () => openMcp("deepseek") },
-      { title: "通义千问", badge: "复制 MCP", abbr: "QW", color: "linear-gradient(135deg,#4f46e5,#7c3aed)", desc: "复制 MCP 配置", action: () => openMcp("qwen") },
-      { title: "智谱清言", badge: "复制 MCP", abbr: "ZP", color: "linear-gradient(135deg,#1e40af,#0284c7)", desc: "复制 MCP 配置", action: () => openMcp("zhipu") },
-      { title: "豆包", badge: "复制 MCP", abbr: "DB", color: "linear-gradient(135deg,#0891b2,#2563eb)", desc: "复制 MCP 配置", action: () => openMcp("doubao") },
-      { title: "小米 MiLM", badge: "复制 MCP", abbr: "MI", color: "linear-gradient(135deg,#ea580c,#f97316)", desc: "复制 MCP 配置", action: () => openMcp("xiaomi") },
+      { title: "Codex", badge: "写入/复制", icon: "codex", desc: "一键写入或复制", action: () => openMcp("codex") },
+      { title: "Claude", badge: "写入/复制", icon: "claude", desc: "一键写入或复制", action: () => openMcp("claude-code") },
+      { title: "AntiGravity", badge: "写入/复制", icon: "antigravity", desc: "一键写入或复制", action: () => openMcp("antigravity") },
+      { title: "WorkBuddy", badge: "写入/复制", icon: "workbuddy", desc: "一键写入或复制", action: () => openMcp("workbuddy") },
+      { title: "Kimi", badge: "复制 MCP", icon: "kimi", desc: "复制 MCP 配置", action: () => openMcp("kimi") },
+      { title: "DeepSeek", badge: "复制 MCP", icon: "deepseek", desc: "复制 MCP 配置", action: () => openMcp("deepseek") },
+      { title: "通义千问", badge: "复制 MCP", icon: "qwen", desc: "复制 MCP 配置", action: () => openMcp("qwen") },
+      { title: "智谱清言", badge: "复制 MCP", icon: "zhipu", desc: "复制 MCP 配置", action: () => openMcp("zhipu") },
+      { title: "豆包", badge: "复制 MCP", icon: "doubao", desc: "复制 MCP 配置", action: () => openMcp("doubao") },
+      { title: "小米 MiLM", badge: "复制 MCP", icon: "xiaomimimo", desc: "复制 MCP 配置", action: () => openMcp("xiaomi") },
     ];
     const tile = (item) =>
       h(
@@ -1038,7 +1038,7 @@ const screens = {
         h(
           ".ai-tile-head",
           null,
-          h("span.ai-dot", { style: "background:" + item.color }, item.abbr),
+          h("span.ai-dot.brand", null, h("img", { src: "../assets/brands/" + item.icon + ".svg", alt: "" })),
           h("em.ai-tag.mcp", null, item.badge),
         ),
         h("strong", { title: item.title }, item.title),
@@ -1064,16 +1064,16 @@ const screens = {
       go("key");
     };
     const providerItems = [
-      { title: "Codex（ChatGPT）", badge: "API", abbr: "CX", color: "linear-gradient(135deg,#2563eb,#4f46e5)", desc: "sk- 开头的密钥", action: () => openKey("OpenAI") },
-      { title: "Claude（Claude Code）", badge: "API", abbr: "CL", color: "linear-gradient(135deg,#d97757,#9a3412)", desc: "Claude 专属密钥", action: () => openPreset("claude") },
-      { title: "AntiGravity（Gemini）", badge: "API", abbr: "GM", color: "linear-gradient(135deg,#0284c7,#2563eb)", desc: "AIza 开头的密钥", action: () => openKey("Google") },
-      { title: "WorkBuddy", badge: "API", abbr: "WB", color: "linear-gradient(135deg,#0ea5e9,#0d9488)", desc: "腾讯混元密钥", action: () => openPreset("workbuddy") },
-      { title: "Kimi", badge: "API", abbr: "KM", color: "linear-gradient(135deg,#0f172a,#334155)", desc: "月之暗面密钥", action: () => openPreset("kimi") },
-      { title: "DeepSeek", badge: "API", abbr: "DS", color: "linear-gradient(135deg,#1d4ed8,#3b82f6)", desc: "DeepSeek 官方密钥", action: () => openPreset("deepseek") },
-      { title: "通义千问", badge: "API", abbr: "QW", color: "linear-gradient(135deg,#4f46e5,#7c3aed)", desc: "阿里云百炼密钥", action: () => openPreset("qwen") },
-      { title: "智谱清言", badge: "API", abbr: "ZP", color: "linear-gradient(135deg,#1e40af,#0284c7)", desc: "智谱开放平台密钥", action: () => openPreset("zhipu") },
-      { title: "豆包", badge: "API", abbr: "DB", color: "linear-gradient(135deg,#0891b2,#2563eb)", desc: "火山方舟密钥", action: () => openPreset("doubao") },
-      { title: "小米 MiLM", badge: "API", abbr: "MI", color: "linear-gradient(135deg,#ea580c,#f97316)", desc: "小米开放平台密钥", action: () => openPreset("xiaomi") },
+      { title: "Codex", badge: "API", icon: "codex", desc: "OpenAI 密钥", action: () => openKey("OpenAI") },
+      { title: "Claude", badge: "API", icon: "claude", desc: "Claude 密钥", action: () => openPreset("claude") },
+      { title: "AntiGravity", badge: "API", icon: "antigravity", desc: "Gemini 密钥", action: () => openKey("Google") },
+      { title: "WorkBuddy", badge: "API", icon: "workbuddy", desc: "混元密钥", action: () => openPreset("workbuddy") },
+      { title: "Kimi", badge: "API", icon: "kimi", desc: "Kimi 密钥", action: () => openPreset("kimi") },
+      { title: "DeepSeek", badge: "API", icon: "deepseek", desc: "DeepSeek 密钥", action: () => openPreset("deepseek") },
+      { title: "通义千问", badge: "API", icon: "qwen", desc: "通义千问密钥", action: () => openPreset("qwen") },
+      { title: "智谱清言", badge: "API", icon: "zhipu", desc: "智谱密钥", action: () => openPreset("zhipu") },
+      { title: "豆包", badge: "API", icon: "doubao", desc: "豆包密钥", action: () => openPreset("doubao") },
+      { title: "小米 MiLM", badge: "API", icon: "xiaomimimo", desc: "小米密钥", action: () => openPreset("xiaomi") },
     ];
     const tile = (item) =>
       h(
@@ -1082,7 +1082,7 @@ const screens = {
         h(
           ".ai-tile-head",
           null,
-          h("span.ai-dot", { style: "background:" + item.color }, item.abbr),
+          h("span.ai-dot.brand", null, h("img", { src: "../assets/brands/" + item.icon + ".svg", alt: "" })),
           h("em.ai-tag.cn", null, item.badge),
         ),
         h("strong", { title: item.title }, item.title),
@@ -1091,7 +1091,7 @@ const screens = {
     show(
       copy(
         "连接模型供应商的 API keys",
-        "选择模型供应商后填写对应专属 API Key（自动识别校验，防止混用其他厂商密钥）。",
+        "选择模型供应商，粘贴对应的密钥即可连接。",
         true,
       ),
       h(".ai-grid-wrap.in.d2", null, h(".ai-grid", null, ...providerItems.map(tile))),
@@ -1102,21 +1102,21 @@ const screens = {
     const mine = token;
     const meta = {
       codex: {
-        label: "Codex（ChatGPT）",
+        label: "Codex",
         action: "install-codex",
-        title: "接入 Codex（ChatGPT）MCP",
+        title: "接入 Codex MCP",
         sub: "支持一键真实写入 ~/.codex/config.toml 或一键复制 TOML，也可点左下角直接登录 ChatGPT 账号。",
       },
       "claude-code": {
-        label: "Claude（Claude Code）",
+        label: "Claude",
         action: "install-claude-code",
-        title: "接入 Claude（Claude Code）MCP",
+        title: "接入 Claude MCP",
         sub: "支持一键真实写入 ~/.claude.json 或一键复制 JSON / 终端命令，消耗你的 Claude 套餐额度。",
       },
       antigravity: {
-        label: "AntiGravity（Gemini）",
+        label: "AntiGravity",
         action: "install-antigravity",
-        title: "接入 AntiGravity（Gemini）MCP",
+        title: "接入 AntiGravity MCP",
         sub: "支持一键真实写入 ~/.gemini/config/mcp_config.json 或一键复制 JSON，消耗你的 AntiGravity 额度。",
       },
       workbuddy: {
